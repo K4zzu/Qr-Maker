@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { alignPos, layoutOf, maskAt, moduleKind } from '../qr/core.js';
 import { makeQR } from '../qr/generate.js';
+import { scanUnits } from '../qr/scan.js';
 import { DEFAULTS, sanitizeSettings } from '../settings.js';
 
 describe('makeQR', () => {
@@ -65,5 +66,12 @@ describe('sanitizeSettings', () => {
     expect(s.scale).toBe(DEFAULTS.scale);
     expect(s.text).toBe('hola');
     expect(s).not.toHaveProperty('evil');
+  });
+});
+
+describe('scanUnits', () => {
+  it('sin imagen prueba a 4 px en vez de 3 px', () => {
+    expect(scanUnits(true)).toEqual([6, 3]);
+    expect(scanUnits(false)).toEqual([6, 4]);
   });
 });

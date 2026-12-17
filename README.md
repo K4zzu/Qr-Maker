@@ -3,6 +3,9 @@
 Generador de códigos QR visuales: QR escaneables dibujados como puntos sobre tu propia imagen,
 con figuras (tarjeta, sello, burbuja, ticket y polaroid) y descarga en PNG.
 
+La portada es una galería animada (espiral u órbita) de cartas holográficas con arte generativo,
+bajo un titular que invierte su color según lo que pasa por detrás (`mix-blend-mode: difference`).
+
 **No necesita backend.** Todo ocurre en el navegador: el QR se genera en el cliente, la imagen
 nunca se sube y la lectura de prueba se hace con [jsQR](https://github.com/cozmo/jsQR) en la propia página.
 
@@ -25,6 +28,12 @@ npm run lint      # ESLint
 npm test          # pruebas de la lógica de QR
 ```
 
+## Comprobación de lectura
+
+Cada cambio se prueba con jsQR a dos tamaños de módulo: 6 px y uno pequeño como prueba de estrés
+(3 px con imagen; 4 px sin imagen, porque a 3 px los puntos sin fondo quedan grises por el
+suavizado y daban un falso aviso). Ver `src/lib/qr/scan.js`.
+
 ## Estructura
 
 ```
@@ -40,7 +49,7 @@ src/
     qr/core.js            motor de render (funciones puras sobre canvas)
     qr/generate.js        matriz del QR
     qr/scan.js            lectura de prueba con jsQR
-    gallery/samples.js    arte generativo de las muestras
+    gallery/samples.js    arte generativo de las muestras (9 obras con semilla fija)
     settings.js           valores por defecto, controles y persistencia
     image.js              carga, ajustes de imagen y descarga
 ```

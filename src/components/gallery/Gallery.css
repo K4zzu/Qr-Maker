@@ -25,20 +25,31 @@
   outline-offset: 6px;
 }
 
+/* titular: fijo sobre la galería y en modo "difference", así invierte su color
+   según lo que pasa por detrás (blanco sobre fondo oscuro, oscuro sobre las cartas claras) */
 .hero {
-  position: absolute;
+  position: fixed;
   inset: 0;
   display: grid;
   place-items: center;
   pointer-events: none;
   z-index: 500;
   padding: 0 20px;
+  mix-blend-mode: difference;
+  transition: opacity 0.22s;
+}
+.app[data-view='studio'] .hero {
+  display: none;
+}
+.app.is-leaving .hero {
+  opacity: 0;
 }
 .hero h1 {
   transform: translate3d(calc(var(--mx, 0) * 16px), calc(var(--my, 0) * 16px), 0);
   transition: transform 0.8s var(--ez);
   margin: 0;
-  font-weight: 500;
+  color: #fff;
+  font-weight: 600;
   font-size: clamp(34px, 6.6vw, 72px);
   letter-spacing: -0.035em;
   text-align: center;
@@ -247,6 +258,9 @@
 }
 
 @media (max-width: 640px) {
+  .gnav--top > .scr {
+    display: none;
+  }
   .hint {
     display: none;
   }

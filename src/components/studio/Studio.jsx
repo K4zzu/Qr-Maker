@@ -157,10 +157,10 @@ export default function Studio({ active }) {
   useEffect(() => {
     if (!active || !freshQr || !layout) return;
     const t = setTimeout(() => {
-      setScan({ for: buildOpts, ok: isReadable((unit) => buildOpts(unit, true), layout, text) });
+      setScan({ for: buildOpts, ok: isReadable((unit) => buildOpts(unit, true), layout, text, !!art) });
     }, 240);
     return () => clearTimeout(t);
-  }, [active, freshQr, layout, buildOpts, text]);
+  }, [active, freshQr, layout, buildOpts, text, art]);
 
   let status;
   if (!freshQr) status = { cls: 'is-bad', text: STATUS_TEXT.tooLong };

@@ -19,186 +19,364 @@ export function rng(seed) {
 
 const TAU = Math.PI * 2;
 
+/** Traza una mancha orgánica cerrada y suave (sin rellenar) de radio aproximado r. */
+function blob(c, x, y, r, R, n = 9) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    const q = r * (0.62 + R() * 0.62);
+    pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q]);
+  }
+  c.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const p0 = pts[i % n];
+    const p1 = pts[(i + 1) % n];
+    const mx = (p0[0] + p1[0]) / 2;
+    const my = (p0[1] + p1[1]) / 2;
+    if (i) c.quadraticCurveTo(p0[0], p0[1], mx, my);
+    else c.moveTo(mx, my);
+  }
+  c.closePath();
+}
+
+/** Rellena un polígono dado en coordenadas 0..1. */
+function poly(c, s, color, pts) {
+  c.fillStyle = color;
+  c.beginPath();
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x * s, y * s) : c.moveTo(x * s, y * s)));
+  c.fill();
+}
+
 const ARTS = [
-  // atardecer con colinas
-  (c, s) => {
-    const g = c.createLinearGradient(0, 0, 0, s);
-    g.addColorStop(0, '#ffb347');
-    g.addColorStop(0.55, '#ff5e7e');
-    g.addColorStop(1, '#5b2a86');
-    c.fillStyle = g;
+  // recortes: manchas negras y garabatos sobre blanco
+  (c, s, R) => {
+    c.fillStyle = '#fff';
     c.fillRect(0, 0, s, s);
-    c.fillStyle = '#fff3c4';
-    c.beginPath();
-    c.arc(s * 0.5, s * 0.5, s * 0.2, 0, TAU);
-    c.fill();
-    for (let i = 0; i < 5; i++) {
-      c.fillStyle = ['#3a1c63', '#4b2380', '#2a1450'][i % 3];
-      c.beginPath();
-      c.moveTo(0, s);
-      for (let x = 0; x <= s; x += s / 24) {
-        c.lineTo(x, s * (0.66 + i * 0.07) + Math.sin((x / s) * 9 + i * 2) * s * 0.03);
-      }
-      c.lineTo(s, s);
+    c.fillStyle = c.strokeStyle = '#0b0b0d';
+    c.lineCap = 'round';
+    for (let i = 0; i < 13; i++) {
+      const x = ((i % 4) + 0.5) * (s / 4) + (R() - 0.5) * s * 0.12;
+      const y = (Math.floor(i / 4) + 0.5) * (s / 3.4) + (R() - 0.5) * s * 0.1;
+      blob(c, x, y, s * (0.075 + R() * 0.075), R, 7 + (i % 4));
       c.fill();
     }
-  },
-  // mancha azul con ondas
-  (c, s) => {
-    c.fillStyle = '#fdfdfb';
-    c.fillRect(0, 0, s, s);
-    c.fillStyle = '#1b2bd6';
-    c.beginPath();
-    for (let a = 0; a <= 6.3; a += 0.05) {
-      const r = s * (0.34 + 0.06 * Math.sin(a * 5) + 0.04 * Math.cos(a * 3));
-      c.lineTo(s / 2 + Math.cos(a) * r, s / 2 + Math.sin(a) * r);
-    }
-    c.fill();
-    c.strokeStyle = '#fdfdfb';
-    c.lineWidth = s * 0.035;
-    for (let i = 0; i < 4; i++) {
-      c.beginPath();
-      for (let x = s * 0.15; x <= s * 0.85; x += 4) {
-        c.lineTo(x, s * (0.3 + i * 0.13) + Math.sin((x / s) * 14 + i) * s * 0.035);
-      }
-      c.stroke();
-    }
-  },
-  // flores
-  (c, s, R) => {
-    c.fillStyle = '#ffd84d';
-    c.fillRect(0, 0, s, s);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 9; i++) {
       const x = R() * s;
       const y = R() * s;
-      const r = s * (0.09 + R() * 0.08);
-      c.fillStyle = ['#e63946', '#2a6fdb', '#ff7b00', '#2a9d8f'][i % 4];
-      for (let p = 0; p < 6; p++) {
-        c.beginPath();
-        c.arc(x + Math.cos(p * 1.047) * r, y + Math.sin(p * 1.047) * r, r * 0.62, 0, TAU);
-        c.fill();
+      const k = s * 0.022;
+      c.lineWidth = s * 0.014;
+      c.beginPath();
+      if (i % 3 === 0) {
+        c.moveTo(x - k, y - k);
+        c.lineTo(x + k, y + k);
+        c.moveTo(x + k, y - k);
+        c.lineTo(x - k, y + k);
+      } else if (i % 3 === 1) {
+        for (let q = -2; q <= 2; q += 0.2) c.lineTo(x + q * k, y + Math.sin(q * 3) * k * 0.6);
+      } else {
+        c.arc(x, y, k * 0.7, 0, TAU);
       }
-      c.fillStyle = '#fff7d6';
-      c.beginPath();
-      c.arc(x, y, r * 0.5, 0, TAU);
-      c.fill();
-    }
-  },
-  // luna sobre el mar
-  (c, s, R) => {
-    c.fillStyle = '#0b1d3a';
-    c.fillRect(0, 0, s, s);
-    c.fillStyle = '#f4f1de';
-    c.beginPath();
-    c.arc(s * 0.5, s * 0.36, s * 0.2, 0, TAU);
-    c.fill();
-    for (let i = 0; i < 9; i++) {
-      c.fillStyle = `rgba(244,241,222,${0.75 - i * 0.07})`;
-      const w = s * (0.4 - i * 0.03);
-      c.fillRect(s / 2 - w / 2, s * (0.64 + i * 0.04), w, s * 0.016);
-    }
-    c.fillStyle = '#fff';
-    for (let i = 0; i < 40; i++) c.fillRect(R() * s, R() * s * 0.55, s * 0.006, s * 0.006);
-  },
-  // arcoíris
-  (c, s) => {
-    c.fillStyle = '#f6e7d8';
-    c.fillRect(0, 0, s, s);
-    ['#e4572e', '#f3a712', '#a8c686', '#669bbc', '#29335c'].forEach((col, i) => {
-      c.strokeStyle = col;
-      c.lineWidth = s * 0.075;
-      c.beginPath();
-      c.arc(s * 0.5, s * 0.92, s * (0.78 - i * 0.085), Math.PI, 0);
       c.stroke();
-    });
+    }
   },
-  // montañas de noche
+  // geometría de escuela: círculos, cápsulas y líneas finas
   (c, s) => {
-    c.fillStyle = '#10231c';
+    c.fillStyle = '#f2ecdf';
     c.fillRect(0, 0, s, s);
-    c.fillStyle = '#ffe9a8';
+    const cols = ['#7c3aed', '#f2a900', '#e4572e', '#14213d'];
+    c.fillStyle = cols[1];
     c.beginPath();
-    c.arc(s * 0.72, s * 0.26, s * 0.1, 0, TAU);
+    c.arc(s * 0.66, s * 0.24, s * 0.15, 0, TAU);
     c.fill();
-    ['#1f4d3a', '#2f6f4f', '#58a36c', '#9bd18b'].forEach((col, i) => {
+    c.fillStyle = cols[2];
+    c.beginPath();
+    c.arc(s * 0.36, s * 0.5, s * 0.17, 0, TAU);
+    c.fill();
+    c.fillStyle = cols[3];
+    c.beginPath();
+    c.arc(s * 0.6, s * 0.56, s * 0.13, Math.PI, 0);
+    c.lineTo(s * 0.73, s * 0.74);
+    c.arc(s * 0.6, s * 0.74, s * 0.13, 0, Math.PI);
+    c.closePath();
+    c.fill();
+    c.fillStyle = cols[0];
+    c.beginPath();
+    c.arc(s * 0.3, s * 0.78, s * 0.12, -Math.PI / 2, Math.PI / 2);
+    c.fill();
+    c.strokeStyle = '#2b2a28';
+    c.lineWidth = s * 0.012;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(s * 0.08, s * 0.5);
+    c.lineTo(s * 0.92, s * 0.5);
+    c.moveTo(s * 0.3, s * 0.08);
+    c.lineTo(s * 0.3, s * 0.92);
+    c.moveTo(s * 0.2, s * 0.66);
+    c.lineTo(s * 0.86, s * 0.66);
+    c.moveTo(s * 0.82, s * 0.2);
+    c.lineTo(s * 0.82, s * 0.66);
+    c.stroke();
+  },
+  // líneas de nivel gruesas a dos tintas
+  (c, s, R) => {
+    const id = c.createImageData(s, s);
+    const d = id.data;
+    const A = [52, 31, 151];
+    const B = [183, 240, 214];
+    const o1 = R() * 6;
+    const o2 = R() * 6;
+    for (let y = 0; y < s; y++) {
+      for (let x = 0; x < s; x++) {
+        const u = x / s;
+        const v = y / s;
+        const f =
+          Math.sin(u * 5 + o1) +
+          Math.sin(v * 4.3 + o2) +
+          Math.sin((u + v) * 3.4) +
+          0.8 * Math.sin(Math.hypot(u - 0.6, v - 0.4) * 9);
+        const t = f * 1.7 - Math.floor(f * 1.7);
+        const col = t < 0.42 ? A : B;
+        const k = (y * s + x) * 4;
+        d[k] = col[0];
+        d[k + 1] = col[1];
+        d[k + 2] = col[2];
+        d[k + 3] = 255;
+      }
+    }
+    c.putImageData(id, 0, 0);
+  },
+  // collage: recortes con textura y borde de papel
+  (c, s, R) => {
+    c.fillStyle = '#1463ff';
+    c.fillRect(0, 0, s, s);
+    const pal = [
+      ['#ff5a36', '#111'],
+      ['#ffd60a', '#111'],
+      ['#17b26a', '#ff9ecd'],
+      ['#ff9ecd', '#17b26a'],
+      ['#111', '#f4f1ea'],
+      ['#ff8a00', '#1463ff'],
+      ['#f4f1ea', '#ff5a36'],
+    ];
+    for (let i = 0; i < 11; i++) {
+      const x = ((i % 4) + 0.3 + R() * 0.4) * (s / 3.6) - s * 0.05;
+      const y = (Math.floor(i / 4) + 0.3 + R() * 0.4) * (s / 2.6);
+      const r = s * (0.15 + R() * 0.07);
+      const [fill, ink] = pal[i % 7];
+      blob(c, x, y, r, R, 8);
+      c.strokeStyle = '#f6f3ee';
+      c.lineWidth = s * 0.03;
+      c.lineJoin = 'round';
+      c.stroke();
+      c.fillStyle = fill;
+      c.fill();
+      // textura recortada dentro de la mancha: lunares, rayas, cuadrícula u ondas
+      c.save();
+      c.clip();
+      c.fillStyle = c.strokeStyle = ink;
+      c.lineWidth = s * 0.012;
+      const texture = i % 4;
+      for (let q = 0; q < 14; q++) {
+        const o = (q / 14 - 0.5) * r * 2.6;
+        if (texture === 0) {
+          for (let w = 0; w < 8; w++) {
+            c.beginPath();
+            c.arc(x + o + (w & 1 ? r * 0.09 : 0), y + (w / 8 - 0.5) * r * 2.6, r * 0.055, 0, TAU);
+            c.fill();
+          }
+        } else if (texture === 1) {
+          c.beginPath();
+          c.moveTo(x - r * 1.4, y + o);
+          c.lineTo(x + r * 1.4, y + o + r * 0.3);
+          c.stroke();
+        } else if (texture === 2) {
+          c.beginPath();
+          c.moveTo(x + o, y - r * 1.4);
+          c.lineTo(x + o, y + r * 1.4);
+          c.moveTo(x - r * 1.4, y + o);
+          c.lineTo(x + r * 1.4, y + o);
+          c.stroke();
+        } else {
+          c.beginPath();
+          for (let w = -1.4; w <= 1.4; w += 0.1) c.lineTo(x + w * r, y + o + Math.sin(w * 9 + q) * r * 0.07);
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+  },
+  // capas onduladas: del vino al amarillo, con negro delante
+  (c, s, R) => {
+    c.fillStyle = '#ece3d0';
+    c.fillRect(0, 0, s, s);
+    const wave = (col, y0, amp, f, ph) => {
       c.fillStyle = col;
       c.beginPath();
       c.moveTo(0, s);
-      for (let x = 0; x <= s; x += s / 30) {
-        c.lineTo(x, s * (0.48 + i * 0.12) - Math.abs(Math.sin((x / s) * (3 + i) + i * 1.7)) * s * 0.14);
+      for (let x = 0; x <= s; x += s / 50) {
+        c.lineTo(x, s * y0 + Math.sin((x / s) * f + ph) * s * amp + Math.sin((x / s) * f * 2.3 + ph * 2) * s * amp * 0.4);
       }
       c.lineTo(s, s);
       c.fill();
-    });
+    };
+    wave('#5b0f3c', 0.36, 0.09, 5, 0.4);
+    wave('#b5179e', 0.46, 0.08, 6, 1.6);
+    wave('#f72585', 0.57, 0.07, 5.5, 2.9);
+    wave('#ff8500', 0.68, 0.05, 7, 0.8);
+    wave('#ffd166', 0.78, 0.04, 6, 2.2);
+    c.fillStyle = '#0c0c0e';
+    blob(c, s * 0.14, s * 0.78, s * 0.27, R, 7);
+    c.fill();
+    blob(c, s * 0.86, s * 0.62, s * 0.21, R, 7);
+    c.fill();
+    c.fillStyle = '#ece3d0';
+    blob(c, s * 0.22, s * 0.92, s * 0.11, R, 6);
+    c.fill();
   },
-  // diana de colores
-  (c, s) => {
-    const cols = ['#ff4fa3', '#7b2ff7', '#ffd23f', '#1fd1c1', '#ff7a59'];
-    for (let i = 9; i > 0; i--) {
-      c.fillStyle = cols[i % 5];
-      c.beginPath();
-      c.arc(s * 0.5, s * 0.5, s * 0.085 * i, 0, TAU);
-      c.fill();
-    }
-  },
-  // mosaico de cuartos de círculo
+  // cubos isométricos con caras rayadas
   (c, s, R) => {
-    const k = 5;
-    const t = s / k;
-    const cols = ['#f25c54', '#f7b267', '#3d5a80', '#98c1d9', '#293241', '#eef4ed'];
-    for (let y = 0; y < k; y++) {
-      for (let x = 0; x < k; x++) {
-        c.fillStyle = cols[Math.floor(R() * 6)];
-        c.fillRect(x * t, y * t, t + 1, t + 1);
-        c.fillStyle = cols[Math.floor(R() * 6)];
-        const q = Math.floor(R() * 4);
-        const qx = x * t + (q % 2) * t;
-        const qy = y * t + (q >> 1) * t;
-        const a0 = [0, Math.PI / 2, -Math.PI / 2, Math.PI][q];
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, s, s);
+    const a = s * 0.2;
+    const h = a * 0.866;
+    const ink = '#12205c';
+    const face = (p0, e1, e2) => {
+      const n = [3, 5, 8, 12][Math.floor(R() * 4)];
+      c.fillStyle = '#fff';
+      c.beginPath();
+      c.moveTo(p0[0], p0[1]);
+      c.lineTo(p0[0] + e1[0], p0[1] + e1[1]);
+      c.lineTo(p0[0] + e1[0] + e2[0], p0[1] + e1[1] + e2[1]);
+      c.lineTo(p0[0] + e2[0], p0[1] + e2[1]);
+      c.closePath();
+      c.fill();
+      c.fillStyle = ink;
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n;
+        const t1 = t0 + 0.5 / n;
         c.beginPath();
-        c.moveTo(qx, qy);
-        c.arc(qx, qy, t, a0, a0 + Math.PI / 2);
+        c.moveTo(p0[0] + e2[0] * t0, p0[1] + e2[1] * t0);
+        c.lineTo(p0[0] + e1[0] + e2[0] * t0, p0[1] + e1[1] + e2[1] * t0);
+        c.lineTo(p0[0] + e1[0] + e2[0] * t1, p0[1] + e1[1] + e2[1] * t1);
+        c.lineTo(p0[0] + e2[0] * t1, p0[1] + e2[1] * t1);
         c.fill();
+      }
+    };
+    for (let r = -1; r < 5; r++) {
+      for (let q = -1; q < 4; q++) {
+        const x = q * 2 * h + (r & 1 ? h : 0);
+        const y = r * 1.5 * a;
+        face([x, y - a], [h, a / 2], [-h, a / 2]);
+        face([x - h, y - a / 2], [h, a / 2], [0, a]);
+        face([x, y], [h, -a / 2], [0, a]);
       }
     }
   },
-  // degradado pastel
+  // cordillera plana al atardecer
   (c, s) => {
-    c.fillStyle = '#f3ecff';
+    c.fillStyle = '#e9d5ff';
     c.fillRect(0, 0, s, s);
-    [
-      ['#ff8fab', 0.3, 0.3],
-      ['#8ecae6', 0.72, 0.36],
-      ['#ffd166', 0.4, 0.74],
-      ['#b388eb', 0.74, 0.76],
-    ].forEach(([col, x, y]) => {
-      const g = c.createRadialGradient(s * x, s * y, 0, s * x, s * y, s * 0.42);
-      g.addColorStop(0, col);
-      g.addColorStop(1, `${col}00`);
-      c.fillStyle = g;
-      c.fillRect(0, 0, s, s);
-    });
+    poly(c, s, '#d4b3ff', [
+      [0, 0.3],
+      [1, 0.16],
+      [1, 1],
+      [0, 1],
+    ]);
+    c.fillStyle = '#ff5d73';
+    c.beginPath();
+    c.arc(s * 0.34, s * 0.26, s * 0.1, 0, TAU);
+    c.fill();
+    poly(c, s, '#7fb7be', [
+      [0.4, 0.62],
+      [0.8, 0.3],
+      [1.1, 0.56],
+      [1.1, 1],
+      [0.4, 1],
+    ]);
+    poly(c, s, '#5a7d9a', [
+      [-0.1, 0.58],
+      [0.22, 0.38],
+      [1.1, 0.78],
+      [1.1, 1],
+      [-0.1, 1],
+    ]);
+    poly(c, s, '#2f4b6e', [
+      [-0.1, 0.74],
+      [0.24, 0.56],
+      [0.58, 0.7],
+      [0.7, 0.62],
+      [1.1, 0.74],
+      [1.1, 1],
+      [-0.1, 1],
+    ]);
+    poly(c, s, '#161a33', [
+      [0, 0.93],
+      [1, 0.95],
+      [1, 1],
+      [0, 1],
+    ]);
   },
-  // ojo
-  (c, s) => {
-    c.fillStyle = '#111';
+  // eclipse: haz de líneas finas en remolino alrededor de un disco
+  (c, s, R) => {
+    c.fillStyle = '#0d0d12';
     c.fillRect(0, 0, s, s);
-    c.fillStyle = '#ff5da2';
+    c.strokeStyle = 'rgba(238,232,196,.8)';
+    c.lineWidth = s * 0.0035;
+    const r = s * 0.13;
+    for (let i = 0; i < 150; i++) {
+      const a = (i / 150) * TAU;
+      const x = s / 2 + Math.cos(a) * r;
+      const y = s / 2 + Math.sin(a) * r;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + Math.cos(a + 0.55) * s, y + Math.sin(a + 0.55) * s);
+      c.stroke();
+    }
+    c.fillStyle = '#0d0d12';
     c.beginPath();
-    c.ellipse(s / 2, s / 2, s * 0.4, s * 0.3, 0, 0, TAU);
+    c.arc(s / 2, s / 2, r, 0, TAU);
     c.fill();
-    c.fillStyle = '#fff';
+    c.fillStyle = 'rgba(238,232,196,.7)';
+    for (let i = 0; i < 40; i++) c.fillRect(R() * s, R() * s, s * 0.004, s * 0.004);
+  },
+  // pico con el sol detrás y un sendero
+  (c, s) => {
+    c.fillStyle = '#fff1dc';
+    c.fillRect(0, 0, s, s);
+    c.fillStyle = '#ff7aa8';
     c.beginPath();
-    c.ellipse(s / 2, s / 2, s * 0.3, s * 0.2, 0, 0, TAU);
+    c.arc(s * 0.5, s * 0.36, s * 0.17, 0, TAU);
     c.fill();
-    c.fillStyle = '#2d6cdf';
+    c.fillStyle = '#143b36';
     c.beginPath();
-    c.arc(s / 2, s / 2, s * 0.15, 0, TAU);
+    c.moveTo(-s * 0.05, s);
+    c.quadraticCurveTo(s * 0.3, s * 0.62, s * 0.47, s * 0.36);
+    c.quadraticCurveTo(s * 0.5, s * 0.31, s * 0.53, s * 0.36);
+    c.quadraticCurveTo(s * 0.7, s * 0.62, s * 1.05, s);
     c.fill();
-    c.fillStyle = '#111';
+    c.fillStyle = '#4f9d8f';
+    [
+      [0.4, 0.52, 0.2, 0.8],
+      [0.33, 0.66, 0.08, 0.92],
+      [0.62, 0.52, 0.84, 0.84],
+      [0.6, 0.7, 0.74, 0.96],
+    ].forEach(([x0, y0, x1, y1]) => {
+      const mx = (x0 + x1) / 2;
+      const my = (y0 + y1) / 2;
+      c.beginPath();
+      c.moveTo(x0 * s, y0 * s);
+      c.quadraticCurveTo(mx * s + s * 0.03, my * s - s * 0.03, x1 * s, y1 * s);
+      c.quadraticCurveTo(mx * s - s * 0.02, my * s + s * 0.05, x0 * s, y0 * s);
+      c.fill();
+    });
+    c.strokeStyle = '#fff1dc';
+    c.lineWidth = s * 0.03;
+    c.lineCap = 'round';
     c.beginPath();
-    c.arc(s / 2, s / 2, s * 0.07, 0, TAU);
-    c.fill();
+    c.moveTo(s * 0.5, s * 0.6);
+    c.bezierCurveTo(s * 0.42, s * 0.72, s * 0.6, s * 0.8, s * 0.5, s * 0.9);
+    c.bezierCurveTo(s * 0.46, s * 0.95, s * 0.52, s * 0.98, s * 0.56, s * 1.02);
+    c.stroke();
   },
 ];
 

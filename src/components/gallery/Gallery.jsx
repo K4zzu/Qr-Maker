@@ -211,88 +211,90 @@ export default function Gallery({ active, loaded }) {
   };
 
   return (
-    <main id="gallery" className="gallery" ref={rootRef}>
-      <div className="gallery__stage" aria-label="Galería de códigos QR visuales de muestra">
-        {CARDS.map((card, i) => (
-          <div
-            key={i}
-            className="g-card"
-            ref={(el) => {
-              cardEls.current[i] = el;
-            }}
-            onClick={() => openCard(i)}
-          >
-            <div className="tilt holo" style={{ '--o': card.holoOffset }}>
-              <SampleCanvas source={samples[card.sampleIndex % samples.length]} />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="hero">
+    <>
+      {/* fuera de la galería: fijo sobre todo, invierte su color según lo que pasa por detrás */}
+      <div id="hero" className="hero">
         <h1 ref={heroRef}>
           Convierte tu <Scramble text="QR" auto /> <Scramble text="en arte" auto />.
         </h1>
       </div>
+      <main id="gallery" className="gallery" ref={rootRef}>
+        <div className="gallery__stage" aria-label="Galería de códigos QR visuales de muestra">
+          {CARDS.map((card, i) => (
+            <div
+              key={i}
+              className="g-card"
+              ref={(el) => {
+                cardEls.current[i] = el;
+              }}
+              onClick={() => openCard(i)}
+            >
+              <div className="tilt holo" style={{ '--o': card.holoOffset }}>
+                <SampleCanvas source={samples[card.sampleIndex % samples.length]} />
+              </div>
+            </div>
+          ))}
+        </div>
 
-      <nav className="gnav gnav--top mono" aria-label="Principal">
-        <Scramble text="QR Maker" auto />
-        <div className="modes" role="group" aria-label="Disposición de la galería">
-          <button className="mono" aria-pressed={mode === 'spiral'} onClick={() => setMode('spiral')}>
-            <Scramble text="Espiral" />
+        <nav className="gnav gnav--top mono" aria-label="Principal">
+          <Scramble text="QR Maker" auto />
+          <div className="modes" role="group" aria-label="Disposición de la galería">
+            <button className="mono" aria-pressed={mode === 'spiral'} onClick={() => setMode('spiral')}>
+              <Scramble text="Espiral" />
+            </button>
+            <button className="mono" aria-pressed={mode === 'orbit'} onClick={() => setMode('orbit')}>
+              <Scramble text="Órbita" />
+            </button>
+          </div>
+          <a className="pill mono" href="#studio">
+            <Scramble text="Crea el tuyo" auto />
+          </a>
+        </nav>
+
+        <div className="sample-tag mono">
+          <Scramble text="Muestras generativas" auto />
+        </div>
+
+        <div className="gnav gnav--bottom mono">
+          <button
+            className="mono lnk"
+            data-open="credits"
+            aria-expanded={pop === 'credits'}
+            onClick={(e) => togglePop('credits', e)}
+          >
+            <Scramble text="Créditos" />
           </button>
-          <button className="mono" aria-pressed={mode === 'orbit'} onClick={() => setMode('orbit')}>
-            <Scramble text="Órbita" />
+          <span className="hint">
+            <Scramble text="Desliza para explorar" auto />
+          </span>
+          <button
+            className="mono lnk"
+            data-open="about"
+            aria-expanded={pop === 'about'}
+            onClick={(e) => togglePop('about', e)}
+          >
+            <Scramble text="Acerca" />
           </button>
         </div>
-        <a className="pill mono" href="#studio">
-          <Scramble text="Crea el tuyo" auto />
-        </a>
-      </nav>
 
-      <div className="sample-tag mono">
-        <Scramble text="Muestras generativas" auto />
-      </div>
+        <InfoPopover which={pop} onClose={() => setPop(null)} />
 
-      <div className="gnav gnav--bottom mono">
-        <button
-          className="mono lnk"
-          data-open="credits"
-          aria-expanded={pop === 'credits'}
-          onClick={(e) => togglePop('credits', e)}
-        >
-          <Scramble text="Créditos" />
-        </button>
-        <span className="hint">
-          <Scramble text="Desliza para explorar" auto />
-        </span>
-        <button
-          className="mono lnk"
-          data-open="about"
-          aria-expanded={pop === 'about'}
-          onClick={(e) => togglePop('about', e)}
-        >
-          <Scramble text="Acerca" />
-        </button>
-      </div>
+        <div className="view-cursor mono" ref={cursorRef} aria-hidden="true">
+          Ver
+        </div>
 
-      <InfoPopover which={pop} onClose={() => setPop(null)} />
-
-      <div className="view-cursor mono" ref={cursorRef} aria-hidden="true">
-        Ver
-      </div>
-
-      {lightbox !== null && (
-        <Lightbox
-          source={samples[CARDS[lightbox].sampleIndex % samples.length]}
-          getOrigin={() => ({
-            el: cardEls.current[lightbox],
-            scale: scales.current[lightbox],
-            rotate: CARDS[lightbox].tilt * (1 - sim.current.mix),
-          })}
-          onClosed={() => setLightbox(null)}
-        />
-      )}
-    </main>
+        {lightbox !== null && (
+          <Lightbox
+            source={samples[CARDS[lightbox].sampleIndex % samples.length]}
+            getOrigin={() => ({
+              el: cardEls.current[lightbox],
+              scale: scales.current[lightbox],
+              rotate: CARDS[lightbox].tilt * (1 - sim.current.mix),
+            })}
+            onClosed={() => setLightbox(null)}
+          />
+        )}
+      </main>
+    </>
   );
 }

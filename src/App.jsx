@@ -17,7 +17,7 @@ export default function App() {
   // al entrar en una vista sus textos se descifran, en cascada
   useEffect(() => {
     if (!loaded) return;
-    document.querySelectorAll(`#${view} .scr`).forEach((el, i) => {
+    document.querySelectorAll(view === 'gallery' ? '#gallery .scr, #hero .scr' : `#${view} .scr`).forEach((el, i) => {
       decodeIn(el, view === 'gallery' ? 120 + i * 70 : i * 35);
     });
   }, [loaded, view]);
