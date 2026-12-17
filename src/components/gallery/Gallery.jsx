@@ -1,0 +1,298 @@
+import { useEffect, useRef, useState } from 'react';
+import { clamp, REDUCE } from '../../lib/dom.js';
+import { getSamples, SAMPLE_SIZE } from '../../lib/gallery/samples.js';
+import { pointer } from '../../lib/pointer.js';
+import { scrambleEl } from '../../lib/scramble.js';
+import Scramble from '../Scramble.jsx';
+import InfoPopover from './InfoPopover.jsx';
+import Lightbox from './Lightbox.jsx';
+import './Gallery.css';
+
+const N = 30;
+const CARDS = Array.from({ length: N }, (_, i) => ({
+  tilt: Math.sin(i * 12.9898) * 5,
+  holoOffset: `${(i * 37) % 100}%`,
+  sampleIndex: i * 7,
+}));
+const wrap = (v) => ((v % N) + N) % N;
+
+function SampleCanvas({ source }) {
+  const draw = (cv) => {
+    if (cv) cv.getContext('2d').drawImage(source, 0, 0);
+  };
+  return <canvas ref={draw} width={SAMPLE_SIZE} height={SAMPLE_SIZE} />;
+}
+
+/**
+ * Galería animada: 30 cartas holográficas en espiral logarítmica u órbita inclinada.
+ * La posición de cada carta se calcula en un bucle requestAnimationFrame que escribe
+ * directamente el transform en el DOM (sin renders de React por fotograma).
+ */
+export default function Gallery({ active, loaded }) {
+  const [samples] = useState(getSamples);
+  const [mode, setMode] = useState('spiral');
+  const [pop, setPop] = useState(null);
+  const [lightbox, setLightbox] = useState(null);
+
+  // al salir de la galería se cierra el panel de información
+  if (!active && pop) setPop(null);
+
+  const rootRef = useRef(null);
+  const heroRef = useRef(null);
+  const cursorRef = useRef(null);
+  const cardEls = useRef([]);
+  const scales = useRef(new Float32Array(N).fill(1));
+  const modeRef = useRef(mode);
+  const sim = useRef({
+    pos: 0,
+    target: 0,
+    mix: 0,
+    pmx: 0,
+    pmy: 0,
+    hover: false,
+    paused: false,
+    moved: 0,
+    drag: null,
+    hotCard: null,
+    introT0: Infinity,
+  });
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  useEffect(() => {
+    sim.current.paused = lightbox !== null;
+  }, [lightbox]);
+
+  // entrada: las cartas salen del centro y el título se enfoca
+  useEffect(() => {
+    if (!active || !loaded) return;
+    sim.current.introT0 = REDUCE ? -1e9 : performance.now();
+    const h = heroRef.current;
+    h.style.animation = 'none';
+    void h.offsetWidth;
+    h.style.animation = 'heroin 1.1s var(--ez) both';
+  }, [active, loaded]);
+
+  // bucle de animación
+  useEffect(() => {
+    if (!active) return;
+    let raf = 0;
+    let lastT = 0;
+    const s = sim.current;
+
+    const frame = (t) => {
+      const dt = Math.min(50, t - lastT || 16);
+      lastT = t;
+      if (!REDUCE && !s.hover && !s.paused) s.target += dt * 0.00012;
+      s.pos += (s.target - s.pos) * Math.min(1, dt * 0.006);
+      s.mix += ((modeRef.current === 'orbit' ? 1 : 0) - s.mix) * Math.min(1, dt * 0.005);
+      s.pmx += (pointer.mx - s.pmx) * Math.min(1, dt * 0.005);
+      s.pmy += (pointer.my - s.pmy) * Math.min(1, dt * 0.005);
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const k = Math.min(W, H) / 900;
+      const it = (t - s.introT0) / 1000;
+      const mix = s.mix;
+
+      for (let i = 0; i < N; i++) {
+        const el = cardEls.current[i];
+        if (!el) continue;
+        const p = wrap(i - s.pos);
+        // espiral logarítmica: del centro hacia afuera
+        const r = 64 * Math.exp(0.118 * p) * k;
+        const a = p * 0.72 + 1.2;
+        const sx = W / 2 + Math.cos(a) * r * 1.12;
+        const sy = H / 2 + Math.sin(a) * r;
+        const ss = (44 + r * 0.46) / SAMPLE_SIZE;
+        const so = Math.min(1, p / 1.4) * Math.min(1, (N - p) / 1.2);
+        // órbita: anillo inclinado
+        const b = ((i - s.pos) / N) * Math.PI * 2;
+        const z = Math.cos(b);
+        const R = Math.min(W * 0.46, 620);
+        const ox = W / 2 + Math.sin(b) * R;
+        const oy = H / 2 - z * H * 0.2 + H * 0.03;
+        const os = (0.26 + (0.34 * (z + 1)) / 2) * Math.max(0.6, k);
+        const sc = ss + (os - ss) * mix;
+        const o = so + (1 - so) * mix;
+        const par = 10 + sc * 90; // las cartas cercanas se desplazan más con el mouse
+        const x = sx + (ox - sx) * mix - s.pmx * par;
+        const y = sy + (oy - sy) * mix - s.pmy * par;
+        scales.current[i] = sc;
+
+        let xx = x;
+        let yy = y;
+        let ssc = sc;
+        let oo = o;
+        let rot = CARDS[i].tilt * (1 - mix);
+        if (it < 2.4) {
+          // entrada: del centro hacia su sitio, las del centro primero
+          const ai = clamp((it - (p / N) * 0.9) / 0.95, 0, 1);
+          const ea = 1 - Math.pow(1 - ai, 3);
+          const q = ai - 1;
+          const eb = ai <= 0 ? 0 : 1 + 2.70158 * q * q * q + 1.70158 * q * q;
+          xx = W / 2 + (x - W / 2) * ea;
+          yy = H / 2 + (y - H / 2) * ea;
+          ssc = sc * eb;
+          rot -= (1 - ea) * 70;
+          oo = o * Math.min(1, ai * 3);
+        }
+        el.style.transform = `translate3d(${xx.toFixed(1)}px,${yy.toFixed(1)}px,0) rotate(${rot.toFixed(2)}deg) scale(${ssc.toFixed(4)})`;
+        el.style.opacity = oo.toFixed(3);
+        el.style.zIndex = el === s.hotCard ? 499 : Math.round(mix > 0.5 ? (z + 1) * 100 : p * 10);
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [active]);
+
+  // interacción: rueda, arrastre, teclado y el cursor "Ver"
+  useEffect(() => {
+    if (!active) return;
+    const root = rootRef.current;
+    const s = sim.current;
+
+    const onWheel = (e) => {
+      e.preventDefault();
+      s.target += (e.deltaY + e.deltaX) * 0.0035;
+    };
+    const onDown = (e) => {
+      s.drag = { x: e.clientX, y: e.clientY };
+      s.moved = 0;
+    };
+    const onMove = (e) => {
+      const cardEl = e.target.closest?.('.g-card') ?? null;
+      const on = !!cardEl && e.pointerType === 'mouse';
+      s.hotCard = cardEl;
+      s.hover = on;
+      const vc = cursorRef.current;
+      vc.style.opacity = on ? 1 : 0;
+      vc.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 14}px)`;
+      if (!s.drag) return;
+      const d = s.drag.y - e.clientY + (s.drag.x - e.clientX);
+      s.moved += Math.abs(d);
+      s.target += d * 0.008;
+      s.drag = { x: e.clientX, y: e.clientY };
+    };
+    const onUp = () => {
+      s.drag = null;
+    };
+    const onKey = (e) => {
+      if (s.paused) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') s.target += 1;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') s.target -= 1;
+    };
+
+    root.addEventListener('wheel', onWheel, { passive: false });
+    root.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      root.removeEventListener('wheel', onWheel);
+      root.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('keydown', onKey);
+      s.hover = false;
+      s.drag = null;
+    };
+  }, [active]);
+
+  const openCard = (i) => {
+    if (sim.current.moved <= 6) setLightbox(i);
+  };
+
+  const togglePop = (key, e) => {
+    e.currentTarget.querySelectorAll('.scr').forEach((el) => scrambleEl(el));
+    setPop((cur) => (cur === key ? null : key));
+  };
+
+  return (
+    <main id="gallery" className="gallery" ref={rootRef}>
+      <div className="gallery__stage" aria-label="Galería de códigos QR visuales de muestra">
+        {CARDS.map((card, i) => (
+          <div
+            key={i}
+            className="g-card"
+            ref={(el) => {
+              cardEls.current[i] = el;
+            }}
+            onClick={() => openCard(i)}
+          >
+            <div className="tilt holo" style={{ '--o': card.holoOffset }}>
+              <SampleCanvas source={samples[card.sampleIndex % samples.length]} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="hero">
+        <h1 ref={heroRef}>
+          Convierte tu <Scramble text="QR" auto /> <Scramble text="en arte" auto />.
+        </h1>
+      </div>
+
+      <nav className="gnav gnav--top mono" aria-label="Principal">
+        <Scramble text="QR Maker" auto />
+        <div className="modes" role="group" aria-label="Disposición de la galería">
+          <button className="mono" aria-pressed={mode === 'spiral'} onClick={() => setMode('spiral')}>
+            <Scramble text="Espiral" />
+          </button>
+          <button className="mono" aria-pressed={mode === 'orbit'} onClick={() => setMode('orbit')}>
+            <Scramble text="Órbita" />
+          </button>
+        </div>
+        <a className="pill mono" href="#studio">
+          <Scramble text="Crea el tuyo" auto />
+        </a>
+      </nav>
+
+      <div className="sample-tag mono">
+        <Scramble text="Muestras generativas" auto />
+      </div>
+
+      <div className="gnav gnav--bottom mono">
+        <button
+          className="mono lnk"
+          data-open="credits"
+          aria-expanded={pop === 'credits'}
+          onClick={(e) => togglePop('credits', e)}
+        >
+          <Scramble text="Créditos" />
+        </button>
+        <span className="hint">
+          <Scramble text="Desliza para explorar" auto />
+        </span>
+        <button
+          className="mono lnk"
+          data-open="about"
+          aria-expanded={pop === 'about'}
+          onClick={(e) => togglePop('about', e)}
+        >
+          <Scramble text="Acerca" />
+        </button>
+      </div>
+
+      <InfoPopover which={pop} onClose={() => setPop(null)} />
+
+      <div className="view-cursor mono" ref={cursorRef} aria-hidden="true">
+        Ver
+      </div>
+
+      {lightbox !== null && (
+        <Lightbox
+          source={samples[CARDS[lightbox].sampleIndex % samples.length]}
+          getOrigin={() => ({
+            el: cardEls.current[lightbox],
+            scale: scales.current[lightbox],
+            rotate: CARDS[lightbox].tilt * (1 - sim.current.mix),
+          })}
+          onClosed={() => setLightbox(null)}
+        />
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,33 @@
+import { useEffect } from 'react';
+import Backdrop from './components/Backdrop.jsx';
+import Loader from './components/Loader.jsx';
+import Gallery from './components/gallery/Gallery.jsx';
+import Studio from './components/studio/Studio.jsx';
+import { useGlobalEffects } from './hooks/useGlobalEffects.js';
+import { useHashView } from './hooks/useHashView.js';
+import { useLoaded } from './hooks/useLoaded.js';
+import { cx } from './lib/dom.js';
+import { decodeIn } from './lib/scramble.js';
+
+export default function App() {
+  const { view, leaving } = useHashView();
+  const loaded = useLoaded();
+  useGlobalEffects();
+
+  // al entrar en una vista sus textos se descifran, en cascada
+  useEffect(() => {
+    if (!loaded) return;
+    document.querySelectorAll(`#${view} .scr`).forEach((el, i) => {
+      decodeIn(el, view === 'gallery' ? 120 + i * 70 : i * 35);
+    });
+  }, [loaded, view]);
+
+  return (
+    <div className={cx('app', leaving && 'is-leaving')} data-view={view}>
+      <Loader done={loaded} />
+      <Backdrop />
+      <Gallery active={view === 'gallery'} loaded={loaded} />
+      <Studio active={view === 'studio'} />
+    </div>
+  );
+}

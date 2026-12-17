@@ -1,0 +1,30 @@
+import { useEffect, useState } from 'react';
+import { REDUCE } from '../lib/dom.js';
+
+/** La pantalla de carga se retira cuando las fuentes están listas (mínimo 0,9 s, máximo 2,5 s). */
+export function useLoaded() {
+  const [loaded, setLoaded] = useState(REDUCE);
+
+  useEffect(() => {
+    if (REDUCE) return;
+    const t0 = performance.now();
+    let done = false;
+    let minTimer = 0;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setLoaded(true);
+    };
+    document.fonts.ready.then(() => {
+      minTimer = setTimeout(finish, Math.max(0, 900 - (performance.now() - t0)));
+    });
+    const maxTimer = setTimeout(finish, 2500);
+    return () => {
+      done = true;
+      clearTimeout(minTimer);
+      clearTimeout(maxTimer);
+    };
+  }, []);
+
+  return loaded;
+}

@@ -1,0 +1,66 @@
+# QR Maker · Convierte tu QR en arte
+
+Generador de códigos QR visuales: QR escaneables dibujados como puntos sobre tu propia imagen,
+con figuras (tarjeta, sello, burbuja, ticket y polaroid) y descarga en PNG.
+
+**No necesita backend.** Todo ocurre en el navegador: el QR se genera en el cliente, la imagen
+nunca se sube y la lectura de prueba se hace con [jsQR](https://github.com/cozmo/jsQR) en la propia página.
+
+## Stack
+
+- React 19 + Vite, JavaScript
+- [`qrcode-generator`](https://github.com/kazuhikoarase/qrcode-generator) (corrección de errores H, UTF-8)
+- [`jsqr`](https://github.com/cozmo/jsQR) para comprobar que el código se lee
+- Fuentes autoalojadas con Fontsource (Instrument Sans, JetBrains Mono)
+- ESLint (reglas de React Hooks) y Vitest
+
+## Scripts
+
+```bash
+npm install       # dependencias
+npm run dev       # servidor de desarrollo en http://localhost:5173
+npm run build     # compila el sitio en docs/
+npm run preview   # sirve docs/ como lo servirá GitHub Pages
+npm run lint      # ESLint
+npm test          # pruebas de la lógica de QR
+```
+
+## Estructura
+
+```
+src/
+  App.jsx                 vistas, carga y efectos globales
+  components/
+    Scramble.jsx          texto que se mezcla
+    Disclosure.jsx        <details> con animación
+    gallery/              galería animada, carta ampliada y panel de créditos
+    studio/               estudio: controles, vista previa, exportación y FAQ
+  hooks/                  ruta por hash, pantalla de carga, parallax e inclinación 3D
+  lib/
+    qr/core.js            motor de render (funciones puras sobre canvas)
+    qr/generate.js        matriz del QR
+    qr/scan.js            lectura de prueba con jsQR
+    gallery/samples.js    arte generativo de las muestras
+    settings.js           valores por defecto, controles y persistencia
+    image.js              carga, ajustes de imagen y descarga
+```
+
+## Despliegue en GitHub Pages
+
+El sitio compilado vive en `docs/` (lo genera `npm run build`) y se sube al repositorio.
+
+1. `npm run build`
+2. Haz commit de los cambios, incluida la carpeta `docs/`, y haz push a `main`.
+3. En GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch**,
+   rama `main`, carpeta **`/docs`**, y **Save**.
+
+A los pocos minutos queda en `https://<usuario>.github.io/<repositorio>/`.
+La app usa rutas por hash (`#studio`) y rutas relativas (`base: './'`), así que funciona
+con cualquier nombre de repositorio. `public/.nojekyll` evita que Pages procese el sitio con Jekyll.
+
+**Cada vez que cambies el código, vuelve a ejecutar `npm run build` y sube `docs/`.**
+
+## Créditos
+
+Inspirado en [Visual QR Codes](https://visualcodes.aleksandra.design/), de Aleksandra.
+Diseño y desarrollo: [K4zzu](https://github.com/K4zzu).
