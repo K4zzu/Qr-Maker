@@ -9,19 +9,20 @@ const NEEDS_PERMISSION = SUPPORTED && typeof window.DeviceOrientationEvent.reque
 
 /**
  * Inclinar el móvil mueve el fondo y el brillo holográfico, igual que el mouse en escritorio.
- * Devuelve `canAsk` (mostrar el botón de permiso) y `ask` (pedirlo; llamar desde un clic).
+ * Devuelve `canAsk` (mostrar el botón de permiso), `ask` (pedirlo; llamar desde un clic) y `on`.
  */
 export function useDeviceMotion() {
   const [status, setStatus] = useState(NEEDS_PERMISSION ? 'ask' : SUPPORTED ? 'on' : 'off');
 
-  const ask = useCallback(
-    () =>
-      window.DeviceOrientationEvent.requestPermission().then(
-        (answer) => setStatus(answer === 'granted' ? 'on' : 'off'),
-        () => {}, // sin un toque previo iOS lo rechaza: el botón sigue disponible
-      ),
-    [],
-  );
+  const ask = useCallback(() => {
+    // inclinación y sacudida son permisos distintos, pero iOS los pide juntos; hay que hacer las
+    // dos llamadas en el mismo toque
+    window.DeviceMotionEvent?.requestPermission?.().catch(() => {});
+    return window.DeviceOrientationEvent.requestPermission().then(
+      (answer) => setStatus(answer === 'granted' ? 'on' : 'off'),
+      () => {}, // sin un toque previo iOS lo rechaza: el botón sigue disponible
+    );
+  }, []);
 
   // si ya se concedió en esta sesión, iOS responde sin necesidad de un toque
   useEffect(() => {
@@ -77,5 +78,5 @@ export function useDeviceMotion() {
     };
   }, [status]);
 
-  return { canAsk: status === 'ask', ask };
+  return { canAsk: status === 'ask', ask, on: status === 'on' };
 }

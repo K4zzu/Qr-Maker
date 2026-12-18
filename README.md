@@ -34,6 +34,13 @@ Cada cambio se prueba con jsQR a dos tamaños de módulo: 6 px y uno pequeño co
 (3 px con imagen; 4 px sin imagen, porque a 3 px los puntos sin fondo quedan grises por el
 suavizado y daban un falso aviso). Ver `src/lib/qr/scan.js`.
 
+## Mezclar artes
+
+Sacudir el móvil, o pulsar «Mezclar artes», cambia las muestras de la galería por otras nuevas: otras
+formas, colores y figuras. El mazo siguiente se prepara en segundo plano (`lib/gallery/deck.js`), el
+vuelo de las cartas se calcula en `lib/gallery/shuffle.js` y la sensibilidad de la sacudida se ajusta
+con `FORCE` en `lib/shake.js`. En iOS usa el mismo permiso que la inclinación.
+
 ## Cámara
 
 El botón «Foto a QR» del inicio abre la cámara, toma una foto y la enseña ya convertida en QR con
@@ -89,6 +96,8 @@ src/
     qr/scan.js            lectura de prueba con jsQR
     gallery/samples.js    arte generativo de las muestras (9 obras con semilla fija, cada una con su figura)
     gallery/trails.js     fondo vivo: líneas en el mismo espacio (curva y profundidad) que las cartas
+    gallery/deck.js       mazos de muestras: plan, preparación y limpieza
+    gallery/shuffle.js    vuelo de las cartas al mezclar
     gallery/sprites.js    cartas dibujadas en canvas, para táctil
     gallery/sheen.js      brillo holográfico de esas cartas
     motion.js             de la orientación del móvil a la posición (-1..1)
@@ -98,6 +107,7 @@ src/
     camera.js             acceso a la cámara, recorte y mensajes de error
     cover.js              telón de módulos de las transiciones de la cámara
     typing.js             escritura de los textos de Créditos y Acerca
+    shake.js              detector de sacudidas
     modules.js            recorte por módulos (paneles y llegada de la carta)
 ```
 

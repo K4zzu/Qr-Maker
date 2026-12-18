@@ -150,8 +150,35 @@
   z-index: 600;
   left: 24px;
   bottom: 52px;
-  color: var(--mute);
   font-size: 10px;
+  /* zona de toque cómoda sin cambiar su sitio */
+  padding: 12px;
+  margin: -12px;
+}
+/* aviso que sale una vez, cuando el sensor responde */
+.shake-tip {
+  position: absolute;
+  z-index: 600;
+  left: 50%;
+  top: 84px;
+  translate: -50% 0;
+  margin: 0;
+  padding: 9px 16px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #efe6ff;
+  background: #2c1366;
+  box-shadow: 0 10px 30px rgba(20, 8, 45, 0.35);
+  pointer-events: none;
+  animation: shaketip 7s both;
+}
+@keyframes shaketip {
+  0%, 100% { opacity: 0; transform: translateY(-8px); }
+  6%, 94% { opacity: 1; transform: none; }
+  12%, 20%, 28% { transform: rotate(-4deg) translateX(-3px); }
+  16%, 24%, 32% { transform: rotate(4deg) translateX(3px); }
+  36% { transform: none; }
 }
 
 /* ============ Panel de Acerca / Créditos ============ */

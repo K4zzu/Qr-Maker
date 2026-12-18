@@ -6,9 +6,10 @@
 import { makeCanvas } from '../dom.js';
 import { pieceGeometry, renderSample } from './samples.js';
 import { sheenGradient } from './sheen.js';
+import { CELLS } from './shuffle.js';
 
 // varias resoluciones: reducir mucho una imagen grande hace titilar los puntos del QR
-const LEVELS = [160, 320, 640];
+export const SPRITE_LEVELS = [160, 320, 640];
 const PAD = 0.12; // margen para la sombra, en lados de carta
 
 function buildLevel(sample, side) {
@@ -36,28 +37,53 @@ function buildLevel(sample, side) {
   return level;
 }
 
-let cache = null;
-
-/** Imágenes de todas las muestras, una vez. */
-export function getSprites(samples) {
-  cache ??= samples.map((sample) => ({
+/**
+ * Imágenes de una muestra. Con `sides` vacío se van añadiendo con `add(lado)`, de menor a mayor.
+ * `ready` se cumple cuando las que hay están listas para dibujarse.
+ */
+export function buildSprite(sample, sides = SPRITE_LEVELS) {
+  const sprite = {
     geometry: pieceGeometry(sample),
-    levels: LEVELS.map((side) => buildLevel(sample, side)),
-  }));
-  return cache;
+    levels: [],
+    ready: Promise.resolve(),
+    add(side) {
+      const level = buildLevel(sample, side);
+      sprite.levels.push(level);
+      sprite.ready = Promise.all([sprite.ready, level.ready]);
+    },
+  };
+  sides.forEach(sprite.add);
+  return sprite;
 }
 
-/** Se cumple cuando las imágenes ya están listas para dibujarse (o si no se usan). */
-export const spritesReady = () => Promise.all((cache ?? []).flatMap((s) => s.levels.map((l) => l.ready)));
+/** Libera la memoria de las imágenes. */
+export function closeSprite(sprite) {
+  sprite.ready.then(() => sprite.levels.forEach((l) => l.image.close?.()));
+}
 
 /**
- * Dibuja todas las imágenes casi invisibles, para que suban a la GPU durante la pantalla de
- * carga y no al usarse por primera vez (el primer cambio a órbita se trababa).
+ * Dibuja imágenes casi invisibles, para que suban a la GPU antes de usarse (si no, la primera vez
+ * que hacen falta se traba la animación).
  */
-export function warmSprites(c, sprites) {
+export function warmLevels(c, levels) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = 0.01;
-  sprites.forEach((sprite) => sprite.levels.forEach((l) => c.drawImage(l.image, 0, 0, 64, 64)));
+  levels.forEach((l) => c.drawImage(l.image, 0, 0, 64, 64));
+}
+
+/** Dibuja solo los módulos de la carta que siguen en pie (`whole`, 0..1). */
+function drawCells(c, level, whole, cells) {
+  const sw = level.image.width / CELLS;
+  const sh = level.image.height / CELLS;
+  const w = level.w / CELLS;
+  const h = level.h / CELLS;
+  for (let i = 0; i < cells.length; i++) {
+    if (cells[i] >= whole) continue;
+    const x = i % CELLS;
+    const y = Math.floor(i / CELLS);
+    // se solapan un poco para que no queden rayas entre ellos
+    c.drawImage(level.image, x * sw, y * sh, sw, sh, x * w - level.w / 2, y * h - level.h / 2, w * 1.02, h * 1.02);
+  }
 }
 
 function roundedPath(c, x, y, w, h, r) {
@@ -72,7 +98,7 @@ function roundedPath(c, x, y, w, h, r) {
 
 /**
  * Dibuja una carta. `pose`: centro (x, y), lado en píxeles (side), giro en grados (rot) y opacidad
- * (alpha). `sheen`: { mx, my, phase, alpha } del brillo holográfico.
+ * (alpha); `whole` y `cells`, si se está deshaciendo en módulos. `sheen`: { mx, my, phase, alpha } del brillo holográfico.
  */
 export function drawSprite(c, dpr, sprite, pose, sheen) {
   const px = pose.side * dpr;
@@ -83,6 +109,10 @@ export function drawSprite(c, dpr, sprite, pose, sheen) {
   // a partir de aquí, 1 = lado de la carta
   c.setTransform(cos, sin, -sin, cos, pose.x * dpr, pose.y * dpr);
   c.globalAlpha = pose.alpha;
+  if (pose.whole < 1) {
+    drawCells(c, level, pose.whole, pose.cells);
+    return;
+  }
   c.drawImage(level.image, -level.w / 2, -level.h / 2, level.w, level.h);
 
   const { w, h, foil } = sprite.geometry;

@@ -37,6 +37,7 @@ export default function App() {
         active={view === 'gallery'}
         loaded={loaded}
         onAskMotion={motion.canAsk ? motion.ask : null}
+        motionOn={motion.on}
         onPhoto={sendPhoto}
       />
       <Studio ref={studioRef} active={view === 'studio'} />

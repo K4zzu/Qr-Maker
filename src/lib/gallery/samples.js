@@ -47,12 +47,17 @@ function poly(c, s, color, pts) {
   c.fill();
 }
 
+/*
+ * Obras: (contexto, lado, azar, j, pick).
+ * `j(v, d)` mueve el valor `v` hasta ±d y `pick(v, opciones)` lo cambia por otro. En el mazo
+ * inicial los dos devuelven `v`, así que las primeras obras son siempre las originales.
+ */
 const ARTS = [
   // recortes: manchas negras y garabatos sobre blanco
-  (c, s, R) => {
-    c.fillStyle = '#fff';
+  (c, s, R, j, pick) => {
+    c.fillStyle = pick('#fff', ['#ffe9a8', '#ffd9e4', '#d8f3ff', '#e2ffe0']);
     c.fillRect(0, 0, s, s);
-    c.fillStyle = c.strokeStyle = '#0b0b0d';
+    c.fillStyle = c.strokeStyle = pick('#0b0b0d', ['#1b1464', '#7a0c2e', '#0b3d2e']);
     c.lineCap = 'round';
     for (let i = 0; i < 13; i++) {
       const x = ((i % 4) + 0.5) * (s / 4) + (R() - 0.5) * s * 0.12;
@@ -80,41 +85,44 @@ const ARTS = [
     }
   },
   // geometría de escuela: círculos, cápsulas y líneas finas
-  (c, s) => {
+  (c, s, R, j) => {
     c.fillStyle = '#f2ecdf';
     c.fillRect(0, 0, s, s);
+    const capX = j(0.6, 0.14);
+    const capY = j(0.56, 0.14);
     const cols = ['#7c3aed', '#f2a900', '#e4572e', '#14213d'];
     c.fillStyle = cols[1];
     c.beginPath();
-    c.arc(s * 0.66, s * 0.24, s * 0.15, 0, TAU);
+    c.arc(s * j(0.66, 0.18), s * j(0.24, 0.06), s * j(0.15, 0.05), 0, TAU);
     c.fill();
     c.fillStyle = cols[2];
     c.beginPath();
-    c.arc(s * 0.36, s * 0.5, s * 0.17, 0, TAU);
+    c.arc(s * j(0.36, 0.12), s * j(0.5, 0.1), s * j(0.17, 0.06), 0, TAU);
     c.fill();
     c.fillStyle = cols[3];
     c.beginPath();
-    c.arc(s * 0.6, s * 0.56, s * 0.13, Math.PI, 0);
-    c.lineTo(s * 0.73, s * 0.74);
-    c.arc(s * 0.6, s * 0.74, s * 0.13, 0, Math.PI);
+    c.arc(s * capX, s * capY, s * 0.13, Math.PI, 0);
+    c.lineTo(s * (capX + 0.13), s * 0.74);
+    c.arc(s * capX, s * 0.74, s * 0.13, 0, Math.PI);
     c.closePath();
     c.fill();
     c.fillStyle = cols[0];
     c.beginPath();
-    c.arc(s * 0.3, s * 0.78, s * 0.12, -Math.PI / 2, Math.PI / 2);
+    c.arc(s * j(0.3, 0.12), s * j(0.78, 0.06), s * j(0.12, 0.05), j(-Math.PI / 2, 1.5), j(Math.PI / 2, 0.2));
     c.fill();
     c.strokeStyle = '#2b2a28';
     c.lineWidth = s * 0.012;
     c.lineCap = 'round';
     c.beginPath();
-    c.moveTo(s * 0.08, s * 0.5);
-    c.lineTo(s * 0.92, s * 0.5);
-    c.moveTo(s * 0.3, s * 0.08);
-    c.lineTo(s * 0.3, s * 0.92);
-    c.moveTo(s * 0.2, s * 0.66);
-    c.lineTo(s * 0.86, s * 0.66);
-    c.moveTo(s * 0.82, s * 0.2);
-    c.lineTo(s * 0.82, s * 0.66);
+    const [h1, h2, v1, v2] = [j(0.5, 0.12), j(0.66, 0.1), j(0.3, 0.12), j(0.82, 0.08)];
+    c.moveTo(s * 0.08, s * h1);
+    c.lineTo(s * 0.92, s * h1);
+    c.moveTo(s * v1, s * 0.08);
+    c.lineTo(s * v1, s * 0.92);
+    c.moveTo(s * 0.2, s * h2);
+    c.lineTo(s * 0.86, s * h2);
+    c.moveTo(s * v2, s * 0.2);
+    c.lineTo(s * v2, s * h2);
     c.stroke();
   },
   // líneas de nivel gruesas a dos tintas
@@ -206,7 +214,7 @@ const ARTS = [
     }
   },
   // capas onduladas: del vino al amarillo, con negro delante
-  (c, s, R) => {
+  (c, s, R, j) => {
     c.fillStyle = '#ece3d0';
     c.fillRect(0, 0, s, s);
     const wave = (col, y0, amp, f, ph) => {
@@ -219,11 +227,11 @@ const ARTS = [
       c.lineTo(s, s);
       c.fill();
     };
-    wave('#5b0f3c', 0.36, 0.09, 5, 0.4);
-    wave('#b5179e', 0.46, 0.08, 6, 1.6);
-    wave('#f72585', 0.57, 0.07, 5.5, 2.9);
-    wave('#ff8500', 0.68, 0.05, 7, 0.8);
-    wave('#ffd166', 0.78, 0.04, 6, 2.2);
+    wave('#5b0f3c', j(0.36, 0.05), j(0.09, 0.03), 5, j(0.4, 3));
+    wave('#b5179e', j(0.46, 0.03), j(0.08, 0.03), 6, j(1.6, 3));
+    wave('#f72585', j(0.57, 0.03), j(0.07, 0.02), 5.5, j(2.9, 3));
+    wave('#ff8500', j(0.68, 0.03), j(0.05, 0.02), 7, j(0.8, 3));
+    wave('#ffd166', j(0.78, 0.03), j(0.04, 0.02), 6, j(2.2, 3));
     c.fillStyle = '#0c0c0e';
     blob(c, s * 0.14, s * 0.78, s * 0.27, R, 7);
     c.fill();
@@ -273,7 +281,7 @@ const ARTS = [
     }
   },
   // cordillera plana al atardecer
-  (c, s) => {
+  (c, s, R, j) => {
     c.fillStyle = '#e9d5ff';
     c.fillRect(0, 0, s, s);
     poly(c, s, '#d4b3ff', [
@@ -284,27 +292,27 @@ const ARTS = [
     ]);
     c.fillStyle = '#ff5d73';
     c.beginPath();
-    c.arc(s * 0.34, s * 0.26, s * 0.1, 0, TAU);
+    c.arc(s * j(0.34, 0.26), s * j(0.26, 0.06), s * j(0.1, 0.03), 0, TAU);
     c.fill();
     poly(c, s, '#7fb7be', [
       [0.4, 0.62],
-      [0.8, 0.3],
+      [j(0.8, 0.14), j(0.3, 0.08)],
       [1.1, 0.56],
       [1.1, 1],
       [0.4, 1],
     ]);
     poly(c, s, '#5a7d9a', [
       [-0.1, 0.58],
-      [0.22, 0.38],
-      [1.1, 0.78],
+      [j(0.22, 0.16), j(0.38, 0.09)],
+      [1.1, j(0.78, 0.12)],
       [1.1, 1],
       [-0.1, 1],
     ]);
     poly(c, s, '#2f4b6e', [
       [-0.1, 0.74],
-      [0.24, 0.56],
-      [0.58, 0.7],
-      [0.7, 0.62],
+      [j(0.24, 0.14), j(0.56, 0.06)],
+      [j(0.58, 0.05), 0.7],
+      [j(0.7, 0.06), j(0.62, 0.06)],
       [1.1, 0.74],
       [1.1, 1],
       [-0.1, 1],
@@ -317,42 +325,51 @@ const ARTS = [
     ]);
   },
   // eclipse: haz de líneas finas en remolino alrededor de un disco
-  (c, s, R) => {
-    c.fillStyle = '#0d0d12';
+  (c, s, R, j, pick) => {
+    const night = pick('#0d0d12', ['#1a0b2e', '#071a2c', '#2b0a14']);
+    const rays = pick('rgba(238,232,196,.8)', ['rgba(255,170,190,.85)', 'rgba(160,230,255,.85)', 'rgba(190,255,200,.8)']);
+    const [ex, ey, swirl] = [s * j(0.5, 0.14), s * j(0.5, 0.12), j(0.55, 0.9)];
+    c.fillStyle = night;
     c.fillRect(0, 0, s, s);
-    c.strokeStyle = 'rgba(238,232,196,.8)';
+    c.strokeStyle = rays;
     c.lineWidth = s * 0.0035;
-    const r = s * 0.13;
+    const r = s * j(0.13, 0.04);
     for (let i = 0; i < 150; i++) {
       const a = (i / 150) * TAU;
-      const x = s / 2 + Math.cos(a) * r;
-      const y = s / 2 + Math.sin(a) * r;
+      const x = ex + Math.cos(a) * r;
+      const y = ey + Math.sin(a) * r;
       c.beginPath();
       c.moveTo(x, y);
-      c.lineTo(x + Math.cos(a + 0.55) * s, y + Math.sin(a + 0.55) * s);
+      c.lineTo(x + Math.cos(a + swirl) * s * 1.4, y + Math.sin(a + swirl) * s * 1.4);
       c.stroke();
     }
-    c.fillStyle = '#0d0d12';
+    c.fillStyle = night;
     c.beginPath();
-    c.arc(s / 2, s / 2, r, 0, TAU);
+    c.arc(ex, ey, r, 0, TAU);
     c.fill();
     c.fillStyle = 'rgba(238,232,196,.7)';
     for (let i = 0; i < 40; i++) c.fillRect(R() * s, R() * s, s * 0.004, s * 0.004);
   },
   // pico con el sol detrás y un sendero
-  (c, s) => {
+  (c, s, R, j) => {
+    const stretch = j(1, 0.16);
     c.fillStyle = '#fff1dc';
     c.fillRect(0, 0, s, s);
     c.fillStyle = '#ff7aa8';
     c.beginPath();
-    c.arc(s * 0.5, s * 0.36, s * 0.17, 0, TAU);
+    c.arc(s * j(0.5, 0.2), s * j(0.36, 0.08), s * j(0.17, 0.05), 0, TAU);
     c.fill();
+    // la montaña se desplaza y se estira desde su base
+    c.translate(s * j(0, 0.12), s * (1 - stretch));
+    c.scale(1, stretch);
     c.fillStyle = '#143b36';
     c.beginPath();
-    c.moveTo(-s * 0.05, s);
+    c.moveTo(-s * 0.2, s * 1.1);
+    c.lineTo(-s * 0.05, s);
     c.quadraticCurveTo(s * 0.3, s * 0.62, s * 0.47, s * 0.36);
     c.quadraticCurveTo(s * 0.5, s * 0.31, s * 0.53, s * 0.36);
     c.quadraticCurveTo(s * 0.7, s * 0.62, s * 1.05, s);
+    c.lineTo(s * 1.2, s * 1.1);
     c.fill();
     c.fillStyle = '#4f9d8f';
     [
@@ -461,17 +478,57 @@ export function renderSample(sample, px, canvas = makeCanvas(1, 1)) {
   return canvas;
 }
 
-let cache = null;
-
-/** Muestras de la galería: obra, figura y QR. Se generan una sola vez. */
-export function getSamples() {
-  cache ??= ARTS.map((paint, i) => {
-    const art = makeCanvas(ART_SIZE, ART_SIZE);
-    paint(art.getContext('2d'), ART_SIZE, rng(i * 977 + 11));
-    return { art, format: ART_FORMATS[i], qr: makeQR(`https://example.com/?m=${i + 1}`) };
-  });
-  return cache;
+/** Gira el tono de los colores sin tocar blancos, grises ni negros, y opcionalmente refleja. */
+function recolor(canvas, hue, mirror) {
+  const c = canvas.getContext('2d');
+  const data = c.getImageData(0, 0, ART_SIZE, ART_SIZE);
+  const d = data.data;
+  const cos = Math.cos(hue * TAU);
+  const sin = Math.sin(hue * TAU);
+  // rotación de tono que conserva la luminancia (la misma de hue-rotate en CSS; Safari no
+  // tiene ctx.filter)
+  const m = [
+    0.213 + cos * 0.787 - sin * 0.213, 0.715 - cos * 0.715 - sin * 0.715, 0.072 - cos * 0.072 + sin * 0.928,
+    0.213 - cos * 0.213 + sin * 0.143, 0.715 + cos * 0.285 + sin * 0.14, 0.072 - cos * 0.072 - sin * 0.283,
+    0.213 - cos * 0.213 - sin * 0.787, 0.715 - cos * 0.715 + sin * 0.715, 0.072 + cos * 0.928 + sin * 0.072,
+  ];
+  for (let i = 0; i < d.length; i += 4) {
+    const [r, g, b] = [d[i], d[i + 1], d[i + 2]];
+    d[i] = m[0] * r + m[1] * g + m[2] * b;
+    d[i + 1] = m[3] * r + m[4] * g + m[5] * b;
+    d[i + 2] = m[6] * r + m[7] * g + m[8] * b;
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.putImageData(data, 0, 0);
+  if (mirror) {
+    const copy = makeCanvas(ART_SIZE, ART_SIZE);
+    copy.getContext('2d').drawImage(canvas, 0, 0);
+    c.setTransform(-1, 0, 0, 1, ART_SIZE, 0);
+    c.drawImage(copy, 0, 0);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    copy.width = copy.height = 0;
+  }
 }
+
+export const SAMPLE_COUNT = ARTS.length;
+
+/**
+ * Crea una muestra: `art` es el número de obra, `format` su figura y `seed` la semilla. Con
+ * `original`, la obra sale sin variaciones.
+ */
+export function createSample({ art, format, seed, original = false }) {
+  const canvas = makeCanvas(ART_SIZE, ART_SIZE);
+  const random = rng(seed ^ 0x5f3759df);
+  const j = original ? (v) => v : (v, d) => v + (random() * 2 - 1) * d;
+  const pick = original ? (v) => v : (v, options) => [v, ...options][Math.floor(random() * (options.length + 1))];
+  ARTS[art](canvas.getContext('2d'), ART_SIZE, rng(seed), j, pick);
+  if (!original) recolor(canvas, random(), random() < 0.5);
+  return { art: canvas, format, qr: makeQR(`https://example.com/?m=${art + 1}`) };
+}
+
+/** Las muestras del principio, siempre las mismas. */
+export const firstSamples = () =>
+  ARTS.map((_, i) => createSample({ art: i, format: ART_FORMATS[i], seed: i * 977 + 11, original: true }));
 
 /**
  * Imagen PNG de una muestra, para que las cartas hechas con HTML la compartan en vez de tener un
