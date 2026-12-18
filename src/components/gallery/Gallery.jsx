@@ -5,6 +5,7 @@ import { getSheen, sheenTransform } from '../../lib/gallery/sheen.js';
 import { pointer } from '../../lib/pointer.js';
 import { scrambleEl } from '../../lib/scramble.js';
 import Scramble from '../Scramble.jsx';
+import HoloPiece from './HoloPiece.jsx';
 import InfoPopover from './InfoPopover.jsx';
 import Lightbox from './Lightbox.jsx';
 import './Gallery.css';
@@ -249,31 +250,39 @@ export default function Gallery({ active, loaded, onAskMotion }) {
       </div>
       <main id="gallery" className="gallery" ref={rootRef}>
         <div className="gallery__stage" aria-label="Galería de códigos QR visuales de muestra">
-          {CARDS.map((card, i) => (
-            <div
-              key={i}
-              className="g-card"
-              ref={(el) => {
-                cardEls.current[i] = el;
-              }}
-              onClick={() => openCard(i)}
-            >
-              <div className="tilt holo" style={{ '--o': card.holoOffset }}>
-                <img src={samples[card.sampleIndex % samples.length].url} alt="" draggable={false} decoding="async" />
-                {TOUCH && (
-                  <img
-                    className="g-card__sheen"
-                    src={getSheen()}
-                    alt=""
-                    draggable={false}
-                    ref={(el) => {
-                      sheenEls.current[i] = el;
-                    }}
-                  />
-                )}
+          {CARDS.map((card, i) => {
+            const sample = samples[card.sampleIndex % samples.length];
+            return (
+              <div
+                key={i}
+                className="g-card"
+                ref={(el) => {
+                  cardEls.current[i] = el;
+                }}
+                onClick={() => openCard(i)}
+              >
+                <HoloPiece
+                  sample={sample}
+                  style={{ '--o': card.holoOffset }}
+                  foil={
+                    TOUCH && (
+                      <img
+                        className="g-card__sheen"
+                        src={getSheen()}
+                        alt=""
+                        draggable={false}
+                        ref={(el) => {
+                          sheenEls.current[i] = el;
+                        }}
+                      />
+                    )
+                  }
+                >
+                  <img src={sample.url} alt="" draggable={false} decoding="async" />
+                </HoloPiece>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <nav className="gnav gnav--top mono" aria-label="Principal">

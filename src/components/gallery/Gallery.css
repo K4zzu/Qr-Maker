@@ -254,7 +254,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 26px;
+  margin-top: 40px;
   color: #fff;
   opacity: 0;
   transform: translateY(10px);
@@ -290,11 +290,11 @@
     text-shadow: 0 2px 4px rgba(20, 8, 45, 0.45), 0 6px 28px rgba(20, 8, 45, 0.55);
   }
   /* lámina holográfica sin mezcla: un brillo suave encima, sin recalcular la mezcla */
-  .g-card .holo::before {
+  .g-card .holo__foil::before {
     mix-blend-mode: normal;
     opacity: 0.07;
   }
-  .g-card .holo::after {
+  .g-card .holo__foil::after {
     display: none;
   }
   /* sin inclinación 3D no hace falta perspectiva, y una sombra más corta hace cada capa
@@ -302,7 +302,7 @@
   .g-card {
     perspective: none;
   }
-  .g-card .holo {
+  .g-card .holo::before {
     box-shadow: 0 8px 18px rgba(60, 30, 120, 0.2);
   }
   /* desenfocar la galería en movimiento detrás de la carta ampliada también parpadea */
@@ -315,7 +315,7 @@
   .holo .g-card__sheen {
     display: none;
   }
-  .has-motion .g-card .holo::before {
+  .has-motion .g-card .holo__foil::before {
     display: none;
   }
   .has-motion .holo .g-card__sheen {
@@ -341,7 +341,7 @@
     transition: transform 0.12s linear;
   }
   /* mezcla normal: en "color-dodge" el brillo no se ve sobre el blanco de la carta */
-  .has-motion .lightbox .holo::before {
+  .has-motion .lightbox .holo__foil::before {
     mix-blend-mode: normal;
   }
 }

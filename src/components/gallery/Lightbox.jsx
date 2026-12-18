@@ -4,6 +4,7 @@ import { REDUCE } from '../../lib/dom.js';
 import { flyToPreview } from '../../lib/flight.js';
 import { renderSample, SAMPLE_SIZE } from '../../lib/gallery/samples.js';
 import Scramble from '../Scramble.jsx';
+import HoloPiece from './HoloPiece.jsx';
 
 const REST = 'translate(0,0) scale(1) rotate(0deg)';
 
@@ -128,9 +129,9 @@ export default function Lightbox({ sample, getOrigin, onClosed }) {
     >
       <div className="lightbox__inner">
         <div className="lightbox__card" ref={cardRef}>
-          <div className="tilt holo" data-k="16" ref={holoRef}>
+          <HoloPiece sample={sample} data-k="16" ref={holoRef}>
             <canvas ref={canvasRef} />
-          </div>
+          </HoloPiece>
         </div>
         <div className="lightbox__actions mono">
           <a className="pill mono" href="#studio" onClick={goToStudio}>

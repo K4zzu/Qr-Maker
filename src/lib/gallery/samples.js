@@ -1,6 +1,6 @@
 /** Muestras de la galería: arte generativo con un QR visual encima. */
 import { makeCanvas } from '../dom.js';
-import { renderQR } from '../qr/core.js';
+import { layoutOf, renderQR } from '../qr/core.js';
 import { makeQR } from '../qr/generate.js';
 
 export const SAMPLE_SIZE = 296;
@@ -380,8 +380,21 @@ const ARTS = [
   },
 ];
 
+// figura de cada obra, en el orden de ARTS. Elegidas para que en la espiral (que las recorre de
+// 7 en 7) no queden dos iguales seguidas
+const ART_FORMATS = ['bubble', 'bubble', 'ticket', 'stamp', 'card', 'card', 'stamp', 'ticket', 'polaroid'];
+
+// zona de la lámina holográfica dentro de cada figura, en módulos: margen por los cuatro lados,
+// margen extra abajo y radio de las esquinas
+const FOIL = {
+  card: { inset: 0, bottom: 0, radius: 1.4 },
+  polaroid: { inset: 0, bottom: 0, radius: 0.7 },
+  stamp: { inset: 0.7, bottom: 0, radius: 0.3 }, // por dentro de las perforaciones
+  ticket: { inset: 1.8, bottom: 0, radius: 0.1 }, // hasta la línea punteada
+  bubble: { inset: 0, bottom: 3, radius: 2.4 }, // sin la cola
+};
+
 const SAMPLE_OPTS = {
-  format: 'card',
   artW: ART_SIZE,
   artH: ART_SIZE,
   zoom: 1,
@@ -399,14 +412,37 @@ const SAMPLE_OPTS = {
   prot: 0.5,
 };
 
+/** Lado del cuadrado con la misma área que la pieza, en módulos: así todas se ven de tamaño parecido. */
+const sideOf = (L) => Math.sqrt(L.w * L.h);
+
 /**
- * Dibuja una muestra en un canvas de unos `px` píxeles de lado.
+ * Variables CSS de una pieza: su ancho y alto respecto a la carta (que es cuadrada) y la zona
+ * de la lámina holográfica.
+ */
+export function pieceBox({ format, qr }) {
+  const L = layoutOf(format, qr.n, '');
+  const f = FOIL[format];
+  const pct = (v, total) => `${((v / total) * 100).toFixed(2)}%`;
+  const w = L.w - f.inset * 2;
+  const h = L.h - f.inset * 2 - f.bottom;
+  return {
+    '--pw': pct(L.w, sideOf(L)),
+    '--ph': pct(L.h, sideOf(L)),
+    '--foil': `${pct(f.inset, L.h)} ${pct(f.inset, L.w)} ${pct(f.inset + f.bottom, L.h)}`,
+    '--fr': `${pct(f.radius, w)} / ${pct(f.radius, h)}`,
+  };
+}
+
+/**
+ * Dibuja una muestra, con su figura, para una carta de unos `px` píxeles de lado.
  * El tamaño de módulo es entero: así no aparecen rayas finas entre módulos al escalar.
  */
 export function renderSample(sample, px, canvas = makeCanvas(1, 1)) {
-  const unit = Math.max(1, Math.round(px / (sample.qr.n + 4)));
-  canvas.width = canvas.height = unit * (sample.qr.n + 4);
-  renderQR(canvas.getContext('2d'), { ...SAMPLE_OPTS, qr: sample.qr, art: sample.art, unit });
+  const L = layoutOf(sample.format, sample.qr.n, '');
+  const unit = Math.max(1, Math.round(px / sideOf(L)));
+  canvas.width = unit * L.w;
+  canvas.height = unit * L.h;
+  renderQR(canvas.getContext('2d'), { ...SAMPLE_OPTS, format: sample.format, qr: sample.qr, art: sample.art, unit });
   return canvas;
 }
 
@@ -424,7 +460,7 @@ export function getSamples() {
   cache = ARTS.map((paint, i) => {
     const art = makeCanvas(ART_SIZE, ART_SIZE);
     paint(art.getContext('2d'), ART_SIZE, rng(i * 977 + 11));
-    const sample = { art, qr: makeQR(`https://example.com/?m=${i + 1}`) };
+    const sample = { art, format: ART_FORMATS[i], qr: makeQR(`https://example.com/?m=${i + 1}`) };
     // a doble resolución: las cartas se ven nítidas en pantallas de alta densidad
     sample.url = renderSample(sample, SAMPLE_SIZE * 2, scratch).toDataURL('image/png');
     return sample;

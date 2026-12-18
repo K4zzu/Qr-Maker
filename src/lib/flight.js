@@ -18,6 +18,7 @@ const easeInOutSine = (p) => 0.5 - 0.5 * Math.cos(Math.PI * p);
  */
 export function flyToPreview(card, onDone) {
   const root = document.documentElement;
+  const piece = card.querySelector('.holo');
   const canvas = document.querySelector('.preview__canvas');
   const flip = document.querySelector('.preview__flip');
   const studioVisible = () => document.querySelector('.app').dataset.view === 'studio' && canvas.clientWidth > 0;
@@ -64,14 +65,16 @@ export function flyToPreview(card, onDone) {
       const size = card.offsetWidth;
       x = (to.left + to.width / 2 - (from.left + size / 2)) * p;
       y = (to.top + to.height / 2 - (from.top + size / 2)) * p;
-      scale += (Math.min(to.width, to.height) / size - scale) * p;
+      scale += (Math.min(to.width / piece.offsetWidth, to.height / piece.offsetHeight) - scale) * p;
     }
     const lift = Math.sin(Math.PI * easeInOutSine(fly));
     card.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) perspective(1000px) rotateX(${(lift * 14).toFixed(2)}deg) rotateY(${(lift * -22).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
     // tu QR aparece cuando la carta ya lo está tapando
     flip.style.opacity = clamp((fly - 0.85) / 0.15, 0, 1);
     if (land > 0) {
-      card.style.clipPath = modulesClip(CELLS, CELLS, card.offsetWidth / CELLS, (c, r) => thresholds[r * CELLS + c] >= land);
+      const cell = piece.offsetWidth / CELLS;
+      const rows = Math.ceil(piece.offsetHeight / cell);
+      piece.style.clipPath = modulesClip(CELLS, rows, cell, (c, r) => thresholds[(r * CELLS + c) % thresholds.length] >= land);
     }
     raf = requestAnimationFrame(step);
   };
