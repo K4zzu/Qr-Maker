@@ -21,6 +21,9 @@
   will-change: transform;
   cursor: none;
 }
+.g-card[data-off] {
+  visibility: hidden;
+}
 .g-card:focus-visible {
   outline-offset: 6px;
 }
@@ -290,6 +293,19 @@
   }
   .g-card .holo::after {
     display: none;
+  }
+  /* sin inclinación 3D no hace falta perspectiva, y una sombra más corta hace cada capa
+     más pequeña: son 30 capas que se mueven en cada fotograma */
+  .g-card {
+    perspective: none;
+  }
+  .g-card .holo {
+    box-shadow: 0 8px 18px rgba(60, 30, 120, 0.2);
+  }
+  /* desenfocar la galería en movimiento detrás de la carta ampliada también parpadea */
+  .lightbox::before {
+    backdrop-filter: none;
+    background: rgba(24, 10, 50, 0.72);
   }
 }
 

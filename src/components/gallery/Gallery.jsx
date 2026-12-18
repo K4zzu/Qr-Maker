@@ -138,6 +138,12 @@ export default function Gallery({ active, loaded }) {
         if (el.style.opacity !== opacity) el.style.opacity = opacity;
         const zIndex = String(el === s.hotCard ? 499 : Math.round(mix > 0.5 ? (z + 1) * 100 : p * 10));
         if (el.style.zIndex !== zIndex) el.style.zIndex = zIndex;
+        // las cartas fuera de pantalla (en la espiral, las de afuera son las más grandes) se
+        // ocultan: así el navegador no guarda sus texturas, que en móvil agotan la memoria
+        // de la GPU y hacen que las capas se borren y redibujen (parpadeo)
+        const half = (SAMPLE_SIZE / 2) * Math.abs(ssc) * 1.45;
+        const off = oo < 0.01 || xx + half < 0 || xx - half > W || yy + half < 0 || yy - half > H;
+        if (off !== ('off' in el.dataset)) el.toggleAttribute('data-off', off);
       }
       raf = requestAnimationFrame(frame);
     };

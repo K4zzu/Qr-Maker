@@ -50,6 +50,10 @@ suavizado y daban un falso aviso). Ver `src/lib/qr/scan.js`.
   `color-dodge`) y el `backdrop-filter` del panel del estudio, que en GPUs de móvil hacen
   parpadear la pantalla. El titular pasa a blanco con sombra. La inclinación 3D y el brillo de
   las cartas solo responden al mouse, no al dedo.
+- **Memoria de GPU:** las cartas fuera de pantalla llevan `data-off` y se ocultan
+  (`visibility: hidden`); en la espiral son justo las más grandes y sus texturas agotaban la
+  memoria de la GPU del móvil, que entonces borra y redibuja capas. En táctil las cartas no
+  tienen `perspective`, su sombra es más corta y el fondo de la carta ampliada no se desenfoca.
 
 ## Estructura
 
