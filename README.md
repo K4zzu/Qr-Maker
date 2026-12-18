@@ -37,8 +37,8 @@ suavizado y daban un falso aviso). Ver `src/lib/qr/scan.js`.
 ## Notas para móvil
 
 - **Memoria de canvas en iOS:** Safari limita la memoria total de canvas y, al superarla, los
-  canvas nuevos salen en blanco sin avisar. Por eso los canvas auxiliares (luminancia, lector,
-  máscara del panel) se reutilizan, los de exportación y la carta ampliada se liberan al terminar,
+  canvas nuevos salen en blanco sin avisar. Por eso los canvas auxiliares (luminancia,
+  lector) se reutilizan, los de exportación y la carta ampliada se liberan al terminar,
   y las 30 cartas de la galería comparten 9 imágenes PNG en vez de tener un canvas cada una.
 - **Nitidez:** las muestras se generan a doble resolución y la carta ampliada se vuelve a dibujar
   a la resolución real de la pantalla, con tamaño de módulo entero (sin rayas entre módulos).

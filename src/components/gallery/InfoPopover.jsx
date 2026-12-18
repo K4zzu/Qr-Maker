@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { clamp, cx, makeCanvas, REDUCE } from '../../lib/dom.js';
+import { clamp, cx, REDUCE } from '../../lib/dom.js';
 import { decodeIn } from '../../lib/scramble.js';
 import Scramble from '../Scramble.jsx';
 
@@ -29,7 +29,9 @@ const CELL = 14;
 
 /**
  * Panel de Acerca / Créditos. Se arma módulo a módulo, como un QR, desde la esquina de
- * su botón (una máscara de canvas animada) y al cerrar se desarma.
+ * su botón y al cerrar se desarma. Los módulos visibles se recortan con clip-path: con una
+ * máscara PNG por fotograma, la primera apertura se veía a trozos porque el navegador
+ * decodifica cada imagen aparte y podía llegar tarde.
  */
 export default function InfoPopover({ which, onClose }) {
   // el contenido se queda mientras el panel se desarma
@@ -44,16 +46,15 @@ export default function InfoPopover({ which, onClose }) {
   useLayoutEffect(() => {
     const pop = popRef.current;
     const st = anim.current;
-    const clearMask = () => {
-      pop.style.maskImage = '';
-      pop.style.webkitMaskImage = '';
+    const clearClip = () => {
+      pop.style.clipPath = '';
     };
 
     const run = (dir) => {
       cancelAnimationFrame(st.raf);
       if (REDUCE) {
         st.a = dir > 0 ? 1 : 0;
-        clearMask();
+        clearClip();
         if (dir < 0) pop.classList.remove('is-on');
         return;
       }
@@ -71,12 +72,6 @@ export default function InfoPopover({ which, onClose }) {
         }
         st.cells = { cols, rows, left, th };
       }
-      // canvas de la máscara reutilizado entre aperturas (memoria de canvas limitada en iOS)
-      if (!st.mask) st.mask = makeCanvas(w, h);
-      const maskCanvas = st.mask;
-      maskCanvas.width = w;
-      maskCanvas.height = h;
-      const m = maskCanvas.getContext('2d');
       const fx = fxRef.current;
       fx.width = w;
       fx.height = h;
@@ -84,15 +79,21 @@ export default function InfoPopover({ which, onClose }) {
       const dur = dir > 0 ? 800 : 380;
       let last = performance.now();
       const step = (t) => {
-        st.a = clamp(st.a + (dir * (t - last)) / dur, 0, 1);
+        // con tope: si un fotograma se retrasa, la animación no salta al final
+        st.a = clamp(st.a + (dir * clamp(t - last, 0, 50)) / dur, 0, 1);
         last = t;
-        m.clearRect(0, 0, w, h);
+        let path = '';
         f.clearRect(0, 0, w, h);
         for (let r = 0, i = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++, i++) {
-            const v = (st.a * 1.25 - st.cells.th[i]) / 0.25;
-            if (v <= 0) continue;
-            m.fillRect(c * CELL, r * CELL, CELL + 0.5, CELL + 0.5);
+          let from = -1; // inicio del tramo de módulos visibles seguidos
+          for (let c = 0; c <= cols; c++) {
+            const v = c < cols ? (st.a * 1.25 - st.cells.th[i++]) / 0.25 : 0;
+            if (v <= 0) {
+              if (from >= 0) path += `M${from * CELL} ${r * CELL}H${c * CELL + 0.5}V${(r + 1) * CELL + 0.5}H${from * CELL}Z`;
+              from = -1;
+              continue;
+            }
+            if (from < 0) from = c;
             if (v < 1) {
               f.globalAlpha = 1 - v;
               f.fillStyle = HOLO[(r + c) % 5];
@@ -103,19 +104,17 @@ export default function InfoPopover({ which, onClose }) {
         // terminado: al abrir cuando se completa, al cerrar cuando se vacía
         // (la comprobación depende del sentido: al cerrar se parte de a = 1)
         if (dir > 0 && st.a >= 1) {
-          clearMask();
+          clearClip();
           f.clearRect(0, 0, w, h);
           return;
         }
         if (dir < 0 && st.a <= 0) {
           pop.classList.remove('is-on');
-          clearMask();
+          clearClip();
           f.clearRect(0, 0, w, h);
           return;
         }
-        const url = `url(${maskCanvas.toDataURL()})`;
-        pop.style.maskImage = url;
-        pop.style.webkitMaskImage = url;
+        pop.style.clipPath = path ? `path("${path}")` : 'inset(100%)';
         st.raf = requestAnimationFrame(step);
       };
       step(last);
