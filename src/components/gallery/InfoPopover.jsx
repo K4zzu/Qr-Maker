@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clamp, cx, REDUCE } from '../../lib/dom.js';
 import { modulesClip } from '../../lib/modules.js';
+import { typeTexts } from '../../lib/typing.js';
 import Scramble from '../Scramble.jsx';
 
 const AUTHOR = { t: 'K4zzu ↗', h: 'https://github.com/K4zzu' };
@@ -39,12 +40,16 @@ export default function InfoPopover({ which, onClose }) {
   if (which && which !== shown) setShown(which);
 
   const popRef = useRef(null);
+  const stopTyping = useRef(null);
   const fxRef = useRef(null);
   const anim = useRef({ a: 0, raf: 0, cells: null });
 
   useLayoutEffect(() => {
     const pop = popRef.current;
     const st = anim.current;
+    // si aún se estaba escribiendo, el texto queda completo
+    stopTyping.current?.();
+    stopTyping.current = null;
     const clearClip = () => {
       pop.style.clipPath = '';
     };
@@ -114,12 +119,20 @@ export default function InfoPopover({ which, onClose }) {
       st.a = 0;
       pop.classList.add('is-on');
       run(1);
+      const texts = [...pop.querySelectorAll('[data-type]')];
+      stopTyping.current = typeTexts(texts, { delay: 220, ms: 1300 });
     } else if (pop.classList.contains('is-on')) {
       run(-1);
     }
   }, [which]);
 
-  useEffect(() => () => cancelAnimationFrame(anim.current.raf), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(anim.current.raf);
+      stopTyping.current?.();
+    },
+    [],
+  );
 
   // Escape o un clic fuera lo cierran
   useEffect(() => {
@@ -149,26 +162,31 @@ export default function InfoPopover({ which, onClose }) {
       aria-hidden={!which}
     >
       <div className="info-pop__head">
-        <span>{data?.title}</span>
+        <span key={shown} data-type>
+          {data?.title}
+        </span>
         <button className="mono lnk" onClick={onClose}>
           <Scramble text="Cerrar ×" />
         </button>
       </div>
-      {/* texto normal, presente desde el principio: lo descubren los módulos. Antes se escribía
-          letra a letra y el panel se veía vacío durante varios segundos */}
-      {data?.paragraphs.map((segments, i) => (
-        <p key={i}>
-          {segments.map((seg, j) =>
-            typeof seg === 'string' ? (
-              seg
-            ) : (
-              <a key={j} href={seg.h} target="_blank" rel="noopener noreferrer">
-                {seg.t}
-              </a>
-            ),
-          )}
-        </p>
-      ))}
+      {/* la clave por panel hace que React no reutilice textos que typeTexts está escribiendo */}
+      <div key={shown}>
+        {data?.paragraphs.map((segments, i) => (
+          <p key={i}>
+            {segments.map((seg, j) =>
+              typeof seg === 'string' ? (
+                <span key={j} data-type>
+                  {seg}
+                </span>
+              ) : (
+                <a key={j} data-type href={seg.h} target="_blank" rel="noopener noreferrer">
+                  {seg.t}
+                </a>
+              ),
+            )}
+          </p>
+        ))}
+      </div>
       <canvas ref={fxRef} className="info-pop__fx" />
     </div>
   );

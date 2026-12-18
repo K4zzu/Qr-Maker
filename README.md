@@ -94,6 +94,7 @@ src/
     flight.js             viaje de la carta ampliada hasta la vista previa del estudio
     camera.js             acceso a la cámara, recorte y mensajes de error
     cover.js              telón de módulos de las transiciones de la cámara
+    typing.js             escritura de los textos de Créditos y Acerca
     modules.js            recorte por módulos (paneles y llegada de la carta)
 ```
 

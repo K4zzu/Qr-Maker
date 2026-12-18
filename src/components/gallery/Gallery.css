@@ -223,6 +223,10 @@
   margin: 0;
   color: #b9a3e6;
 }
+/* lo que falta por escribir (lib/typing.js) */
+.typing-rest {
+  opacity: 0.3;
+}
 .info-pop a {
   color: #e3cfff;
 }
