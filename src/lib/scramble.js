@@ -38,13 +38,30 @@ export function scrambleEl(el, dynamic = false) {
 
 /** El texto aparece desde vacío, descifrándose de izquierda a derecha. */
 export function decodeIn(el, delay = 0, step = 1) {
+  decodeAll([el], () => delay, step);
+}
+
+/**
+ * Lo mismo para varios elementos. Primero se escriben todos y luego se miden todos: alternar
+ * escritura y medida obligaría al navegador a recalcular la página una vez por texto.
+ */
+export function decodeAll(els, delayOf, step = 1) {
   if (REDUCE) return;
-  if (el.dataset.w == null) el.dataset.w = el.textContent;
-  stop(el);
-  el.textContent = el.dataset.w;
-  el.style.minWidth = '';
-  el.style.minWidth = `${el.offsetWidth}px`;
-  el.textContent = '';
+  els.forEach((el) => {
+    if (el.dataset.w == null) el.dataset.w = el.textContent;
+    stop(el);
+    el.textContent = el.dataset.w;
+    el.style.minWidth = '';
+  });
+  const widths = els.map((el) => el.offsetWidth);
+  els.forEach((el, i) => {
+    el.style.minWidth = `${widths[i]}px`;
+    el.textContent = '';
+    startDecode(el, delayOf(i), step);
+  });
+}
+
+function startDecode(el, delay, step) {
   el._scrT = setTimeout(() => {
     el._scrT = null;
     let f = 0;

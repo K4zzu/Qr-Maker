@@ -58,6 +58,9 @@ suavizado y daban un falso aviso). Ver `src/lib/qr/scan.js`.
   (`visibility: hidden`); en la espiral son justo las más grandes y sus texturas agotaban la
   memoria de la GPU del móvil, que entonces borra y redibuja capas. En táctil las cartas no
   tienen `perspective`, su sombra es más corta y el fondo de la carta ampliada no se desenfoca.
+- **Entrada de la galería:** preparar 30 cartas a la vez trababa los primeros fotogramas. Ahora las
+  imágenes se decodifican y las capas se crean durante la pantalla de carga, con las cartas casi
+  transparentes (`WARM_FRAMES` en `Gallery.jsx`), y el título se anima sin recalcular el texto.
 
 ## Estructura
 

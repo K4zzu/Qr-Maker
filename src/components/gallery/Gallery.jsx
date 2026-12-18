@@ -15,6 +15,11 @@ const CARDS = Array.from({ length: N }, (_, i) => ({
   holoOffset: `${(i * 37) % 100}%`,
   sampleIndex: i * 7,
 }));
+// antes de la entrada las cartas se colocan unos fotogramas casi transparentes: el navegador
+// prepara sus capas ahí (bajo la pantalla de carga) y no todas de golpe al aparecer
+const WARM_FRAMES = 12;
+const WARM_MS = 120;
+const FAINT = 0.01;
 const wrap = (v) => ((v % N) + N) % N;
 
 /**
@@ -51,6 +56,7 @@ export default function Gallery({ active, loaded, onAskMotion }) {
     drag: null,
     hotCard: null,
     introT0: Infinity,
+    warm: 0,
   });
 
   useEffect(() => {
@@ -64,11 +70,11 @@ export default function Gallery({ active, loaded, onAskMotion }) {
   // entrada: las cartas salen del centro y el título se enfoca
   useEffect(() => {
     if (!active || !loaded) return;
-    sim.current.introT0 = REDUCE ? -1e9 : performance.now();
+    sim.current.introT0 = REDUCE ? -1e9 : performance.now() + WARM_MS;
     const h = heroRef.current;
     h.style.animation = 'none';
     void h.offsetWidth;
-    h.style.animation = 'heroin 1.1s var(--ez) both';
+    h.style.animation = `${TOUCH ? 'heroin-touch' : 'heroin'} 1.1s var(--ez) both`;
   }, [active, loaded]);
 
   // bucle de animación
@@ -77,10 +83,18 @@ export default function Gallery({ active, loaded, onAskMotion }) {
     let raf = 0;
     let lastT = 0;
     const s = sim.current;
+    s.warm = 0;
 
     const frame = (t) => {
       const dt = Math.min(50, t - lastT || 16);
       lastT = t;
+      const it = (t - s.introT0) / 1000;
+      const warming = it < 0;
+      // ya preparadas y esperando a la pantalla de carga: nada que mover
+      if (warming && s.warm++ > WARM_FRAMES) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       if (!REDUCE && !s.hover && !s.paused) s.target += dt * 0.00012;
       s.pos += (s.target - s.pos) * Math.min(1, dt * 0.006);
       s.mix += ((modeRef.current === 'orbit' ? 1 : 0) - s.mix) * Math.min(1, dt * 0.005);
@@ -89,7 +103,6 @@ export default function Gallery({ active, loaded, onAskMotion }) {
       const W = window.innerWidth;
       const H = window.innerHeight;
       const k = Math.min(W, H) / 900;
-      const it = (t - s.introT0) / 1000;
       const mix = s.mix;
 
       for (let i = 0; i < N; i++) {
@@ -122,7 +135,14 @@ export default function Gallery({ active, loaded, onAskMotion }) {
         let ssc = sc;
         let oo = o;
         let rot = CARDS[i].tilt * (1 - mix);
-        if (it < 2.4) {
+        // las cartas fuera de pantalla (en la espiral, las de afuera son las más grandes) se
+        // ocultan: así el navegador no guarda sus texturas, que en móvil agotan la memoria
+        // de la GPU y hacen que las capas se borren y redibujen (parpadeo)
+        const half = (SAMPLE_SIZE / 2) * sc * 1.45;
+        const off = o < 0.01 || x + half < 0 || x - half > W || y + half < 0 || y - half > H;
+        if (warming) {
+          oo = FAINT;
+        } else if (it < 2.4) {
           // entrada: del centro hacia su sitio, las del centro primero
           const ai = clamp((it - (p / N) * 0.9) / 0.95, 0, 1);
           const ea = 1 - Math.pow(1 - ai, 3);
@@ -130,23 +150,20 @@ export default function Gallery({ active, loaded, onAskMotion }) {
           const eb = ai <= 0 ? 0 : 1 + 2.70158 * q * q * q + 1.70158 * q * q;
           xx = W / 2 + (x - W / 2) * ea;
           yy = H / 2 + (y - H / 2) * ea;
-          ssc = sc * eb;
+          // nunca cero del todo: el navegador descartaría la capa ya preparada
+          ssc = sc * Math.max(0.02, eb);
           rot -= (1 - ea) * 70;
-          oo = o * Math.min(1, ai * 3);
+          oo = Math.max(FAINT, o * Math.min(1, ai * 3));
         }
         el.style.transform = `translate3d(${xx.toFixed(1)}px,${yy.toFixed(1)}px,0) rotate(${rot.toFixed(2)}deg) scale(${ssc.toFixed(4)})`;
         // opacidad y orden solo cuando cambian: reescribirlos en cada fotograma obliga a
-        // recomponer las capas y en móvil se nota como parpadeo
+        // recomponer las capas y en móvil se nota como parpadeo. El último valor se guarda en el
+        // elemento (_o, _z, _off) porque leerlo del DOM 30 veces por fotograma también cuesta
         const opacity = oo.toFixed(2);
-        if (el.style.opacity !== opacity) el.style.opacity = opacity;
+        if (el._o !== opacity) el.style.opacity = el._o = opacity;
         const zIndex = String(el === s.hotCard ? 499 : Math.round(mix > 0.5 ? (z + 1) * 100 : p * 10));
-        if (el.style.zIndex !== zIndex) el.style.zIndex = zIndex;
-        // las cartas fuera de pantalla (en la espiral, las de afuera son las más grandes) se
-        // ocultan: así el navegador no guarda sus texturas, que en móvil agotan la memoria
-        // de la GPU y hacen que las capas se borren y redibujen (parpadeo)
-        const half = (SAMPLE_SIZE / 2) * Math.abs(ssc) * 1.45;
-        const off = oo < 0.01 || xx + half < 0 || xx - half > W || yy + half < 0 || yy - half > H;
-        if (off !== ('off' in el.dataset)) el.toggleAttribute('data-off', off);
+        if (el._z !== zIndex) el.style.zIndex = el._z = zIndex;
+        if (el._off !== off) el.toggleAttribute('data-off', (el._off = off));
         // brillo holográfico con la inclinación del móvil
         const sheen = sheenEls.current[i];
         if (sheen && !off) {

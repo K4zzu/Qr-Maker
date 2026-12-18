@@ -8,7 +8,7 @@ import { useGlobalEffects } from './hooks/useGlobalEffects.js';
 import { useHashView } from './hooks/useHashView.js';
 import { useLoaded } from './hooks/useLoaded.js';
 import { cx } from './lib/dom.js';
-import { decodeIn } from './lib/scramble.js';
+import { decodeAll } from './lib/scramble.js';
 
 export default function App() {
   const { view, leaving } = useHashView();
@@ -19,9 +19,8 @@ export default function App() {
   // al entrar en una vista sus textos se descifran, en cascada
   useEffect(() => {
     if (!loaded) return;
-    document.querySelectorAll(view === 'gallery' ? '#gallery .scr, #hero .scr' : `#${view} .scr`).forEach((el, i) => {
-      decodeIn(el, view === 'gallery' ? 120 + i * 70 : i * 35);
-    });
+    const texts = document.querySelectorAll(view === 'gallery' ? '#gallery .scr, #hero .scr' : `#${view} .scr`);
+    decodeAll([...texts], (i) => (view === 'gallery' ? 120 + i * 70 : i * 35));
   }, [loaded, view]);
 
   return (
