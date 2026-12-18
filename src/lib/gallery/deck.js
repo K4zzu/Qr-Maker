@@ -72,29 +72,45 @@ async function prepareUrl(sample) {
   await sample.image.decode().catch(() => {});
 }
 
-/** Prepara un mazo nuevo por partes. `stopped()` permite abandonarlo a medias (da null). */
-export async function prepareDeck(seed, stopped) {
-  const deck = { samples: [], sprites: TOUCH ? [] : null };
+/** Crea los sprites que le falten a un mazo, uno a uno. Da false si se abandona a medias. */
+async function prepareSprites(deck, stopped) {
+  const sprites = [];
+  for (const sample of deck.samples) {
+    const sprite = buildSprite(sample, []);
+    sprites.push(sprite);
+    for (const side of SPRITE_LEVELS) {
+      await idle();
+      if (stopped()) {
+        sprites.forEach(closeSprite);
+        return false;
+      }
+      sprite.add(side);
+    }
+    await sprite.ready;
+  }
+  deck.sprites = sprites;
+  return true;
+}
+
+/**
+ * Prepara por partes el mazo que sigue a `current`. `stopped()` permite abandonarlo a medias (da
+ * null). Los sprites hacen falta también con mouse: la mezcla se dibuja en el canvas.
+ */
+export async function prepareDeck(seed, current, stopped) {
+  if (!current.sprites && !(await prepareSprites(current, stopped))) return null;
+  const deck = { samples: [], sprites: null };
   for (const plan of planDeck(seed)) {
     await idle();
     if (stopped()) return dropDeck(deck);
     const sample = createSample(plan);
     deck.samples.push(sample);
-    if (TOUCH) {
-      const sprite = buildSprite(sample, []);
-      deck.sprites.push(sprite);
-      for (const side of SPRITE_LEVELS) {
-        await idle();
-        if (stopped()) return dropDeck(deck);
-        sprite.add(side);
-      }
-      await sprite.ready;
-    } else {
+    if (!TOUCH) {
       await idle();
       await prepareUrl(sample);
     }
   }
-  return stopped() ? dropDeck(deck) : deck;
+  if (!(await prepareSprites(deck, stopped))) return dropDeck(deck);
+  return deck;
 }
 
 /** Libera la memoria de un mazo que ya no se usa. Devuelve null. */

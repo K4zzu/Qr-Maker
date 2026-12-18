@@ -20,6 +20,14 @@
   position: absolute;
   inset: 0;
 }
+/* mientras se mezclan, las cartas se dibujan en el canvas */
+.gallery__stage {
+  transition: opacity 0.2s;
+}
+.gallery__stage.is-shuffling {
+  opacity: 0;
+  transition-duration: 0.08s;
+}
 .g-card {
   position: absolute;
   left: 0;

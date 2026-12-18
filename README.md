@@ -97,7 +97,7 @@ src/
     gallery/samples.js    arte generativo de las muestras (9 obras con semilla fija, cada una con su figura)
     gallery/trails.js     fondo vivo: líneas en el mismo espacio (curva y profundidad) que las cartas
     gallery/deck.js       mazos de muestras: plan, preparación y limpieza
-    gallery/shuffle.js    vuelo de las cartas al mezclar
+    gallery/shuffle.js    remolino y módulos de las cartas al mezclar
     gallery/sprites.js    cartas dibujadas en canvas, para táctil
     gallery/sheen.js      brillo holográfico de esas cartas
     motion.js             de la orientación del móvil a la posición (-1..1)

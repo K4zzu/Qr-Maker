@@ -6,10 +6,11 @@
 import { makeCanvas } from '../dom.js';
 import { pieceGeometry, renderSample } from './samples.js';
 import { sheenGradient } from './sheen.js';
-import { CELLS } from './shuffle.js';
+import { CELLS, moduleVisibility } from './shuffle.js';
 
 // varias resoluciones: reducir mucho una imagen grande hace titilar los puntos del QR
 export const SPRITE_LEVELS = [160, 320, 640];
+const HOLO = ['#ff5fb0', '#ffe66b', '#5dffc1', '#5cc8ff', '#a77bff'];
 const PAD = 0.12; // margen para la sombra, en lados de carta
 
 function buildLevel(sample, side) {
@@ -71,18 +72,40 @@ export function warmLevels(c, levels) {
   levels.forEach((l) => c.drawImage(l.image, 0, 0, 64, 64));
 }
 
-/** Dibuja solo los módulos de la carta que siguen en pie (`whole`, 0..1). */
-function drawCells(c, level, whole, cells) {
+/**
+ * Dibuja una carta a medio deshacer: los módulos que siguen en pie y, en el borde de la ola, un
+ * destello de color sobre cada uno.
+ */
+function drawModules(c, level, geometry, { whole, cells, alpha }) {
   const sw = level.image.width / CELLS;
   const sh = level.image.height / CELLS;
   const w = level.w / CELLS;
   const h = level.h / CELLS;
-  for (let i = 0; i < cells.length; i++) {
-    if (cells[i] >= whole) continue;
-    const x = i % CELLS;
-    const y = Math.floor(i / CELLS);
-    // se solapan un poco para que no queden rayas entre ellos
-    c.drawImage(level.image, x * sw, y * sh, sw, sh, x * w - level.w / 2, y * h - level.h / 2, w * 1.02, h * 1.02);
+  const at = (x, y) => moduleVisibility(whole, cells[y * CELLS + x]);
+  for (let y = 0; y < CELLS; y++) {
+    // los módulos seguidos de una fila se dibujan de una vez
+    let from = -1;
+    for (let x = 0; x <= CELLS; x++) {
+      const on = x < CELLS && at(x, y) > 0;
+      if (on && from < 0) from = x;
+      if (on || from < 0) continue;
+      const n = x - from;
+      // se solapan un poco para que no queden rayas entre filas
+      c.drawImage(level.image, from * sw, y * sh, n * sw, sh, from * w - level.w / 2, y * h - level.h / 2, n * w, h * 1.03);
+      from = -1;
+    }
+  }
+  for (let y = 0; y < CELLS; y++) {
+    for (let x = 0; x < CELLS; x++) {
+      const v = at(x, y);
+      const px = (x + 0.5) * w - level.w / 2;
+      const py = (y + 0.5) * h - level.h / 2;
+      // solo sobre la carta, no en el margen de la sombra
+      if (v <= 0 || v >= 1 || Math.abs(px) > geometry.w / 2 || Math.abs(py) > geometry.h / 2) continue;
+      c.globalAlpha = alpha * (1 - v);
+      c.fillStyle = HOLO[(x + y) % HOLO.length];
+      c.fillRect(px - w * 0.44, py - h * 0.44, w * 0.88, h * 0.88);
+    }
   }
 }
 
@@ -98,7 +121,7 @@ function roundedPath(c, x, y, w, h, r) {
 
 /**
  * Dibuja una carta. `pose`: centro (x, y), lado en píxeles (side), giro en grados (rot) y opacidad
- * (alpha); `whole` y `cells`, si se está deshaciendo en módulos. `sheen`: { mx, my, phase, alpha } del brillo holográfico.
+ * (alpha); `whole` y `cells`, si se está deshaciendo en módulos; `shine`, cuánto brilla. `sheen`: { mx, my, phase, alpha } del brillo holográfico.
  */
 export function drawSprite(c, dpr, sprite, pose, sheen) {
   const px = pose.side * dpr;
@@ -110,13 +133,13 @@ export function drawSprite(c, dpr, sprite, pose, sheen) {
   c.setTransform(cos, sin, -sin, cos, pose.x * dpr, pose.y * dpr);
   c.globalAlpha = pose.alpha;
   if (pose.whole < 1) {
-    drawCells(c, level, pose.whole, pose.cells);
+    drawModules(c, level, sprite.geometry, pose);
     return;
   }
   c.drawImage(level.image, -level.w / 2, -level.h / 2, level.w, level.h);
 
   const { w, h, foil } = sprite.geometry;
-  c.globalAlpha = pose.alpha * sheen.alpha;
+  c.globalAlpha = pose.alpha * sheen.alpha * pose.shine;
   c.fillStyle = sheenGradient(c, foil.x - w / 2, foil.y - h / 2, foil.w, foil.h, sheen);
   roundedPath(c, foil.x - w / 2, foil.y - h / 2, foil.w, foil.h, foil.r);
   c.fill();

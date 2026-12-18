@@ -2,12 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HAS_CAMERA } from '../../lib/camera.js';
 import { clamp, REDUCE, TOUCH } from '../../lib/dom.js';
 import { dropDeck, firstDeck, prepareDeck, sampleIndexOf } from '../../lib/gallery/deck.js';
-import { pieceBox, pieceGeometry, SAMPLE_SIZE, sampleUrl } from '../../lib/gallery/samples.js';
-import { CELLS, flightAt, planFlights, SHUFFLE_MS } from '../../lib/gallery/shuffle.js';
+import { SAMPLE_SIZE, sampleUrl } from '../../lib/gallery/samples.js';
+import { flightAt, jolt, planFlights, SHUFFLE_MS } from '../../lib/gallery/shuffle.js';
 import { drawSprite, hitSprite, warmLevels } from '../../lib/gallery/sprites.js';
 import { drawTrails, orbitScale, parallax, spiralAngle, spiralRadius, spiralScale } from '../../lib/gallery/trails.js';
 import { useShake } from '../../hooks/useShake.js';
-import { modulesClip } from '../../lib/modules.js';
 import { pointer } from '../../lib/pointer.js';
 import { scrambleEl } from '../../lib/scramble.js';
 import CameraBooth from '../camera/CameraBooth.jsx';
@@ -28,8 +27,9 @@ const CARDS = Array.from({ length: N }, (_, i) => ({
 const WARM_FRAMES = 12;
 const WARM_MS = 120;
 const FAINT = 0.01;
-// resolución del canvas: en escritorio solo lleva líneas; en táctil, también las cartas
-const CANVAS_DPR = TOUCH ? 2 : 1.5;
+const CANVAS_DPR = 2;
+// con mouse, la mezcla se dibuja en el canvas y al terminar las cartas HTML aparecen encima
+const HANDOFF_MS = 360;
 const DARK = window.matchMedia('(prefers-color-scheme: dark)');
 const INTRO_MS = 2400;
 const TIP_KEY = 'qr-maker:shake-tip';
@@ -51,33 +51,12 @@ const canvasOrigin = (pose) => ({
   }),
 });
 
-/** Deshace o rearma una carta HTML por módulos (`whole`: 1 entera, 0 deshecha). */
-function clipCard(holo, sample, whole, cells) {
-  if (whole >= 1) {
-    holo.style.clipPath = '';
-    return;
-  }
-  const { w, h } = pieceGeometry(sample);
-  const rows = Math.ceil((h / w) * CELLS);
-  holo.style.clipPath = modulesClip(
-    CELLS,
-    rows,
-    (SAMPLE_SIZE * w) / CELLS,
-    (x, y) => cells[(y * CELLS + x) % cells.length] < whole,
-  );
-}
-
-/** Pone otra muestra en una carta HTML. Al terminar la mezcla, React escribe lo mismo. */
-function dressCard(holo, sample) {
-  Object.entries(pieceBox(sample)).forEach(([name, value]) => holo.style.setProperty(name, value));
-  holo.querySelector('img').src = sampleUrl(sample);
-}
-
 /**
  * Galería animada: 30 cartas holográficas en espiral logarítmica u órbita inclinada.
  * La posición de cada carta se calcula en un bucle requestAnimationFrame, sin renders de React.
  * Con mouse las cartas son elementos HTML, que se inclinan y brillan al pasar por encima; en
- * táctil se dibujan en el mismo canvas que el fondo (ver lib/gallery/sprites.js).
+ * táctil, y siempre mientras se mezclan, se dibujan en el mismo canvas que el fondo (ver
+ * lib/gallery/sprites.js).
  * Sacudir el móvil o pulsar «Mezclar artes» cambia las muestras por otras nuevas (lib/gallery/deck.js).
  * `onPhoto` recibe la foto que se acepta en la cámara.
  * `onAskMotion` pide permiso para usar la inclinación del móvil (null si no hace falta);
@@ -98,8 +77,9 @@ export default function Gallery({ active, loaded, onAskMotion, motionOn, onPhoto
   const heroRef = useRef(null);
   const cursorRef = useRef(null);
   const cardEls = useRef([]);
-  const poses = useRef(CARDS.map(() => ({ x: 0, y: 0, side: 0, rot: 0, alpha: 0, depth: 0, off: true, hidden: false, whole: 1, swapped: false })));
+  const poses = useRef(CARDS.map(() => ({ x: 0, y: 0, side: 0, rot: 0, alpha: 0, depth: 0, off: true, hidden: false, whole: 1, shine: 1, swapped: false })));
   const trailsRef = useRef(null);
+  const stageRef = useRef(null);
   const deckRef = useRef(deck); // el que dibuja el bucle
   const nextDeck = useRef(null); // el siguiente, ya preparado
   const scales = useRef(new Float32Array(N).fill(1));
@@ -119,6 +99,7 @@ export default function Gallery({ active, loaded, onAskMotion, motionOn, onPhoto
     introT0: Infinity,
     warm: 0,
     drawT: 0,
+    handoff: 0, // hasta cuándo se dibujan también en el canvas tras mezclar
     shuffle: null, // { t0, deck, flights } mientras se mezcla
     wantsShuffle: false,
     toWarm: [],
@@ -167,8 +148,10 @@ export default function Gallery({ active, loaded, onAskMotion, motionOn, onPhoto
       return;
     }
     navigator.vibrate?.([25, 45, 35]);
-    s.target += Math.random() < 0.5 ? -2.5 : 2.5; // el fondo acelera con la sacudida
-    s.shuffle = { t0: performance.now(), deck: next, flights: planFlights(N) };
+    const flights = planFlights(poses.current.map((pose) => pose.depth));
+    s.target += flights[0].swirl > 0 ? -2.5 : 2.5; // el fondo acelera en el sentido del remolino
+    s.shuffle = { t0: performance.now(), deck: next, flights };
+    if (!TOUCH) stageRef.current.classList.add('is-shuffling');
   }, [commitDeck]);
 
   // el siguiente mazo se prepara en segundo plano, cuando la galería ya está tranquila
@@ -178,14 +161,15 @@ export default function Gallery({ active, loaded, onAskMotion, motionOn, onPhoto
     let stopped = false;
     const timer = setTimeout(
       () => {
-        prepareDeck((Math.random() * 1e9) | 0, () => stopped).then((next) => {
+        prepareDeck((Math.random() * 1e9) | 0, deckRef.current, () => stopped).then((next) => {
           if (!next) return;
           if (stopped) {
             dropDeck(next);
             return;
           }
           nextDeck.current = next;
-          s.toWarm = next.sprites?.flatMap((sprite) => sprite.levels) ?? [];
+          const all = TOUCH ? next.sprites : [...deckRef.current.sprites, ...next.sprites];
+          s.toWarm = all.flatMap((sprite) => sprite.levels);
           if (s.wantsShuffle) startShuffle();
         });
       },
@@ -240,7 +224,6 @@ export default function Gallery({ active, loaded, onAskMotion, motionOn, onPhoto
     };
     window.addEventListener('resize', onResize);
     const order = CARDS.map((_, i) => i);
-    const holoOf = (i) => cardEls.current[i]?.firstElementChild;
 
     const frame = (t) => {
       const dt = Math.min(50, t - lastT || 16);
@@ -264,16 +247,18 @@ export default function Gallery({ active, loaded, onAskMotion, motionOn, onPhoto
 
       let shuffle = s.shuffle;
       if (shuffle && t - shuffle.t0 >= SHUFFLE_MS) {
-        poses.current.forEach((pose, i) => {
-          const holo = holoOf(i);
-          if (holo && !pose.swapped) dressCard(holo, shuffle.deck.samples[CARDS[i].sampleIndex]);
-          if (holo) holo.style.clipPath = '';
-          pose.whole = 1;
+        poses.current.forEach((pose) => {
+          pose.whole = pose.shine = 1;
           pose.swapped = false;
         });
         s.shuffle = null;
         commitDeck(shuffle.deck);
         shuffle = null;
+        if (!TOUCH) {
+          s.handoff = t + HANDOFF_MS;
+          // un momento después, cuando React ya puso las imágenes nuevas
+          setTimeout(() => stageRef.current?.classList.remove('is-shuffling'), 90);
+        }
       }
 
       for (let i = 0; i < N; i++) {
@@ -321,28 +306,27 @@ export default function Gallery({ active, loaded, onAskMotion, motionOn, onPhoto
         }
         if (shuffle) {
           const flight = shuffle.flights[i];
-          const f = flightAt(flight, t - shuffle.t0);
-          const mid = 0.4 * Math.max(0.75, k); // en el aire todas se ven de un tamaño parecido
-          xx += (flight.x * W - xx) * f.away;
-          yy += (flight.y * H - yy) * f.away;
-          ssc += (mid - ssc) * f.away * 0.8;
-          oo += (1 - oo) * f.away;
-          rot += f.rot;
-          const holo = holoOf(i);
-          if (holo) {
-            const sample = (f.swapped ? shuffle.deck : deckRef.current).samples[CARDS[i].sampleIndex];
-            if (f.swapped && !pose.swapped) dressCard(holo, sample);
-            if (f.whole < 1 || pose.whole < 1) clipCard(holo, sample, f.whole, flight.cells);
-          }
+          const ms = t - shuffle.t0;
+          const f = flightAt(flight, ms);
+          // gira alrededor del centro de la pantalla
+          const angle = flight.swirl * f.away;
+          const radius = 1 + (flight.spread - 1) * f.away;
+          const dx = (xx - W / 2) * radius;
+          const dy = (yy - H / 2) * radius;
+          xx = W / 2 + dx * Math.cos(angle) - dy * Math.sin(angle) + jolt(ms);
+          yy = H / 2 + dx * Math.sin(angle) + dy * Math.cos(angle);
+          rot += flight.tilt * f.away;
+          ssc *= 1 + 0.1 * f.away;
           pose.whole = f.whole;
+          pose.cells = f.cells;
+          pose.shine = f.shine;
           pose.swapped = f.swapped;
-          pose.cells = flight.cells;
         }
         // las que quedan fuera de pantalla no se dibujan ni ocupan memoria gráfica. En la entrada
         // se mira su sitio final: las que acaban fuera no salen
         const [fx, fy, fs] = shuffle ? [xx, yy, ssc] : [x, y, sc];
         const half = (SAMPLE_SIZE / 2) * fs * 1.45;
-        const off = (shuffle ? oo : o) < 0.01 || fx + half < 0 || fx - half > W || fy + half < 0 || fy - half > H;
+        const off = o < 0.01 || fx + half < 0 || fx - half > W || fy + half < 0 || fy - half > H;
         pose.x = xx;
         pose.y = yy;
         pose.side = SAMPLE_SIZE * ssc;
@@ -389,9 +373,9 @@ export default function Gallery({ active, loaded, onAskMotion, motionOn, onPhoto
           orbit: shown * clamp(mix * 1.6 - 0.6, 0, 1),
           dark: DARK.matches,
         });
-        if (TOUCH) {
-          if (warming) deckRef.current.sprites.forEach((sprite) => warmLevels(c, sprite.levels));
-          else if (s.toWarm.length) warmLevels(c, s.toWarm.splice(0, 1)); // el siguiente, de una en una
+        if (s.toWarm.length && !warming) warmLevels(c, s.toWarm.splice(0, 1)); // el siguiente mazo, poco a poco
+        if (TOUCH || shuffle || t < s.handoff) {
+          if (TOUCH && warming) deckRef.current.sprites.forEach((sprite) => warmLevels(c, sprite.levels));
           const moving = document.documentElement.classList.contains('has-motion');
           const sheen = { mx: s.pmx, my: s.pmy, phase: 0, alpha: moving ? 0.32 : 0.07 };
           order.sort((i, j) => poses.current[i].depth - poses.current[j].depth);
@@ -511,7 +495,7 @@ export default function Gallery({ active, loaded, onAskMotion, motionOn, onPhoto
             onClick={openCardAt}
           />
         ) : (
-          <div className="gallery__stage" aria-label="Galería de códigos QR visuales de muestra">
+          <div className="gallery__stage" ref={stageRef} aria-label="Galería de códigos QR visuales de muestra">
             {CARDS.map((card, i) => {
               const sample = deck.samples[card.sampleIndex];
               return (
