@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { REDUCE } from '../../lib/dom.js';
-import { SAMPLE_SIZE } from '../../lib/gallery/samples.js';
+import { renderSample, SAMPLE_SIZE } from '../../lib/gallery/samples.js';
 import Scramble from '../Scramble.jsx';
 
-const BIG = SAMPLE_SIZE * 2;
 const REST = 'translate(0,0) scale(1) rotate(0deg)';
 
 /**
  * Carta ampliada: vuela desde su sitio en la galería hasta el centro y vuelve al cerrar.
  * `getOrigin()` devuelve el elemento de la carta, su escala actual y su giro.
+ * Se monta en <body> con un portal: dentro de la galería (position: fixed) quedaría
+ * atrapada en su capa, por debajo del titular.
  */
-export default function Lightbox({ source, getOrigin, onClosed }) {
+export default function Lightbox({ sample, getOrigin, onClosed }) {
   const overlayRef = useRef(null);
   const cardRef = useRef(null);
   const holoRef = useRef(null);
@@ -30,9 +32,13 @@ export default function Lightbox({ source, getOrigin, onClosed }) {
   // apertura
   useLayoutEffect(() => {
     const previousFocus = document.activeElement;
-    canvasRef.current.getContext('2d').drawImage(source, 0, 0, BIG, BIG);
     const overlay = overlayRef.current;
     const card = cardRef.current;
+    const canvas = canvasRef.current;
+    // se dibuja de nuevo a la resolución real de la pantalla: nítida en móviles de alta densidad
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    // offsetWidth no incluye transformaciones (la carta puede estar animándose)
+    renderSample(sample, card.offsetWidth * dpr, canvas);
     void overlay.offsetWidth;
     overlay.classList.add('is-on');
     restRect.current = card.getBoundingClientRect();
@@ -48,7 +54,10 @@ export default function Lightbox({ source, getOrigin, onClosed }) {
     closeBtnRef.current.focus({ preventScroll: true });
     return () => {
       clearTimeout(timer.current);
+      card.getAnimations?.().forEach((a) => a.cancel());
       originEl.style.visibility = '';
+      // libera la memoria del canvas (en iOS es limitada)
+      canvas.width = canvas.height = 0;
       previousFocus?.focus?.({ preventScroll: true });
     };
     // solo al montar
@@ -88,7 +97,7 @@ export default function Lightbox({ source, getOrigin, onClosed }) {
     if (e.target === overlayRef.current || e.target.closest('[data-close]')) close();
   };
 
-  return (
+  return createPortal(
     <div
       className="lightbox"
       ref={overlayRef}
@@ -100,7 +109,7 @@ export default function Lightbox({ source, getOrigin, onClosed }) {
       <div className="lightbox__inner">
         <div className="lightbox__card" ref={cardRef}>
           <div className="tilt holo" data-k="16" ref={holoRef}>
-            <canvas ref={canvasRef} width={BIG} height={BIG} />
+            <canvas ref={canvasRef} />
           </div>
         </div>
         <div className="lightbox__actions mono">
@@ -112,6 +121,7 @@ export default function Lightbox({ source, getOrigin, onClosed }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

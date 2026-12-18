@@ -34,6 +34,18 @@ Cada cambio se prueba con jsQR a dos tamaños de módulo: 6 px y uno pequeño co
 (3 px con imagen; 4 px sin imagen, porque a 3 px los puntos sin fondo quedan grises por el
 suavizado y daban un falso aviso). Ver `src/lib/qr/scan.js`.
 
+## Notas para móvil
+
+- **Memoria de canvas en iOS:** Safari limita la memoria total de canvas y, al superarla, los
+  canvas nuevos salen en blanco sin avisar. Por eso los canvas auxiliares (luminancia, lector,
+  máscara del panel) se reutilizan, los de exportación y la carta ampliada se liberan al terminar,
+  y las 30 cartas de la galería comparten 9 imágenes PNG en vez de tener un canvas cada una.
+- **Nitidez:** las muestras se generan a doble resolución y la carta ampliada se vuelve a dibujar
+  a la resolución real de la pantalla, con tamaño de módulo entero (sin rayas entre módulos).
+- **Toque:** la vista previa solo captura el gesto cuando hay imagen que arrastrar; sin imagen,
+  el dedo desplaza la página.
+- **Capas:** la carta ampliada se monta en `<body>` (portal) para quedar por encima del titular.
+
 ## Estructura
 
 ```

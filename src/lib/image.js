@@ -52,6 +52,8 @@ export function loadImageFile(file) {
 export function downloadCanvas(canvas, filename) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
+      // libera la memoria del canvas de exportación (en iOS es limitada)
+      canvas.width = canvas.height = 0;
       if (!blob) {
         reject(new Error('too-big'));
         return;

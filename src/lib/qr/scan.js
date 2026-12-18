@@ -2,6 +2,18 @@ import jsQR from 'jsqr';
 import { makeCanvas } from '../dom.js';
 import { renderQR } from './core.js';
 
+// Dos canvas reutilizados en cada comprobación: crear canvas nuevos en cada cambio agota
+// la memoria de canvas de iOS Safari y los siguientes salen en blanco.
+const pool = [];
+function sized(i, w, h) {
+  if (!pool[i]) pool[i] = makeCanvas(w, h);
+  const c = pool[i];
+  // cambiar el tamaño también limpia el contenido
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
 /**
  * Tamaños de módulo (px) a los que se prueba la lectura.
  *
@@ -25,10 +37,10 @@ export function isReadable(buildOpts, layout, expected, hasArt = true) {
   for (const unit of scanUnits(hasArt)) {
     const w = layout.w * unit;
     const h = layout.h * unit;
-    const art = makeCanvas(w, h);
+    const art = sized(0, w, h);
     renderQR(art.getContext('2d'), buildOpts(unit));
     // el lector ve el PNG sobre papel blanco
-    const flat = makeCanvas(w, h);
+    const flat = sized(1, w, h);
     const ctx = flat.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, w, h);

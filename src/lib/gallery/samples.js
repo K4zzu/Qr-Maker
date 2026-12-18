@@ -380,38 +380,55 @@ const ARTS = [
   },
 ];
 
+const SAMPLE_OPTS = {
+  format: 'card',
+  artW: ART_SIZE,
+  artH: ART_SIZE,
+  zoom: 1,
+  px: 0,
+  py: 0,
+  opacity: 1,
+  shape: 'ellipse',
+  sx: 0,
+  sy: 0,
+  sw: 0.7,
+  sh: 0.7,
+  soft: 0.4,
+  subA: 0.55,
+  bgA: 1,
+  prot: 0.5,
+};
+
+/**
+ * Dibuja una muestra en un canvas de unos `px` píxeles de lado.
+ * El tamaño de módulo es entero: así no aparecen rayas finas entre módulos al escalar.
+ */
+export function renderSample(sample, px, canvas = makeCanvas(1, 1)) {
+  const unit = Math.max(1, Math.round(px / (sample.qr.n + 4)));
+  canvas.width = canvas.height = unit * (sample.qr.n + 4);
+  renderQR(canvas.getContext('2d'), { ...SAMPLE_OPTS, qr: sample.qr, art: sample.art, unit });
+  return canvas;
+}
+
 let cache = null;
 
-/** Canvases de muestra (se generan una sola vez). */
+/**
+ * Muestras de la galería (se generan una sola vez). Cada una se guarda como imagen PNG
+ * (`url`) para que las 30 cartas la compartan sin un canvas propio cada una: en iOS
+ * la memoria total de canvas es limitada y, al superarla, los canvas salen en blanco.
+ * Se conservan `art` y `qr` para volver a dibujarla nítida al ampliarla.
+ */
 export function getSamples() {
   if (cache) return cache;
+  const scratch = makeCanvas(1, 1);
   cache = ARTS.map((paint, i) => {
     const art = makeCanvas(ART_SIZE, ART_SIZE);
     paint(art.getContext('2d'), ART_SIZE, rng(i * 977 + 11));
-    const qr = makeQR(`https://example.com/?m=${i + 1}`);
-    const cv = makeCanvas(SAMPLE_SIZE, SAMPLE_SIZE);
-    renderQR(cv.getContext('2d'), {
-      qr,
-      unit: SAMPLE_SIZE / (qr.n + 4),
-      format: 'card',
-      art,
-      artW: ART_SIZE,
-      artH: ART_SIZE,
-      zoom: 1,
-      px: 0,
-      py: 0,
-      opacity: 1,
-      shape: 'ellipse',
-      sx: 0,
-      sy: 0,
-      sw: 0.7,
-      sh: 0.7,
-      soft: 0.4,
-      subA: 0.55,
-      bgA: 1,
-      prot: 0.5,
-    });
-    return cv;
+    const sample = { art, qr: makeQR(`https://example.com/?m=${i + 1}`) };
+    // a doble resolución: las cartas se ven nítidas en pantallas de alta densidad
+    sample.url = renderSample(sample, SAMPLE_SIZE * 2, scratch).toDataURL('image/png');
+    return sample;
   });
+  scratch.width = scratch.height = 0;
   return cache;
 }

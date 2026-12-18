@@ -4,6 +4,18 @@
  */
 import { makeCanvas } from '../dom.js';
 
+// Canvas auxiliar reutilizado para leer la luminancia de la imagen por módulo.
+// Crear uno por render agota la memoria de canvas de iOS Safari (los canvas salen en blanco).
+let lumScratch = null;
+function lumCanvas(n) {
+  if (!lumScratch) lumScratch = makeCanvas(n, n);
+  if (lumScratch.width !== n || lumScratch.height !== n) {
+    lumScratch.width = n;
+    lumScratch.height = n;
+  }
+  return lumScratch;
+}
+
 /** Posiciones de los patrones de alineación para una versión de QR. */
 export function alignPos(ver) {
   if (ver === 1) return [];
@@ -230,8 +242,10 @@ export function renderQR(ctx, o) {
   let lum = null;
   if (o.art) {
     drawArt(ctx, o, q0, q1, qs);
-    const t = makeCanvas(n, n);
+    const t = lumCanvas(n);
     const tc = t.getContext('2d', { willReadFrequently: true });
+    tc.setTransform(1, 0, 0, 1, 0, 0);
+    tc.globalAlpha = 1;
     tc.fillStyle = '#fff';
     tc.fillRect(0, 0, n, n);
     tc.imageSmoothingQuality = 'high';

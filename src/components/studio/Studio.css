@@ -449,10 +449,12 @@
   height: 100%;
   display: block;
   filter: drop-shadow(0 2px 2px rgba(40, 20, 80, 0.22)) drop-shadow(0 16px 28px rgba(60, 30, 120, 0.22));
-  touch-action: none;
 }
+/* solo con imagen el canvas captura el toque (para arrastrarla); sin ella, en móvil
+   se puede desplazar la página tocando la vista previa */
 .preview__canvas.is-grabbable {
   cursor: grab;
+  touch-action: none;
 }
 .preview__canvas.is-grabbable:active {
   cursor: grabbing;

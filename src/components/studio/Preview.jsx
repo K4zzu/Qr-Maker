@@ -25,7 +25,7 @@ export default function Preview({ qr, layout, buildOpts, settings, hasImage, bac
     if (!visible || !qr) return;
     const cv = canvasRef.current;
     const css = cv.clientWidth || 560;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     const unit = Math.max(3, Math.round((css * dpr) / layout.w));
     if (cv.width !== unit * layout.w || cv.height !== unit * layout.h) {
       cv.width = unit * layout.w;

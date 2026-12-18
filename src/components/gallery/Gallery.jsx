@@ -16,13 +16,6 @@ const CARDS = Array.from({ length: N }, (_, i) => ({
 }));
 const wrap = (v) => ((v % N) + N) % N;
 
-function SampleCanvas({ source }) {
-  const draw = (cv) => {
-    if (cv) cv.getContext('2d').drawImage(source, 0, 0);
-  };
-  return <canvas ref={draw} width={SAMPLE_SIZE} height={SAMPLE_SIZE} />;
-}
-
 /**
  * Galería animada: 30 cartas holográficas en espiral logarítmica u órbita inclinada.
  * La posición de cada carta se calcula en un bucle requestAnimationFrame que escribe
@@ -230,7 +223,7 @@ export default function Gallery({ active, loaded }) {
               onClick={() => openCard(i)}
             >
               <div className="tilt holo" style={{ '--o': card.holoOffset }}>
-                <SampleCanvas source={samples[card.sampleIndex % samples.length]} />
+                <img src={samples[card.sampleIndex % samples.length].url} alt="" draggable={false} decoding="async" />
               </div>
             </div>
           ))}
@@ -285,7 +278,7 @@ export default function Gallery({ active, loaded }) {
 
         {lightbox !== null && (
           <Lightbox
-            source={samples[CARDS[lightbox].sampleIndex % samples.length]}
+            sample={samples[CARDS[lightbox].sampleIndex % samples.length]}
             getOrigin={() => ({
               el: cardEls.current[lightbox],
               scale: scales.current[lightbox],

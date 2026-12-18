@@ -71,7 +71,11 @@ export default function InfoPopover({ which, onClose }) {
         }
         st.cells = { cols, rows, left, th };
       }
-      const maskCanvas = makeCanvas(w, h);
+      // canvas de la máscara reutilizado entre aperturas (memoria de canvas limitada en iOS)
+      if (!st.mask) st.mask = makeCanvas(w, h);
+      const maskCanvas = st.mask;
+      maskCanvas.width = w;
+      maskCanvas.height = h;
       const m = maskCanvas.getContext('2d');
       const fx = fxRef.current;
       fx.width = w;
@@ -96,7 +100,15 @@ export default function InfoPopover({ which, onClose }) {
             }
           }
         }
-        if (st.a >= 1) {
+        // terminado: al abrir cuando se completa, al cerrar cuando se vacía
+        // (la comprobación depende del sentido: al cerrar se parte de a = 1)
+        if (dir > 0 && st.a >= 1) {
+          clearMask();
+          f.clearRect(0, 0, w, h);
+          return;
+        }
+        if (dir < 0 && st.a <= 0) {
+          pop.classList.remove('is-on');
           clearMask();
           f.clearRect(0, 0, w, h);
           return;
@@ -104,11 +116,6 @@ export default function InfoPopover({ which, onClose }) {
         const url = `url(${maskCanvas.toDataURL()})`;
         pop.style.maskImage = url;
         pop.style.webkitMaskImage = url;
-        if (st.a <= 0 && dir < 0) {
-          pop.classList.remove('is-on');
-          clearMask();
-          return;
-        }
         st.raf = requestAnimationFrame(step);
       };
       step(last);
