@@ -188,7 +188,7 @@ function drawOrbit(c, v, theme, alpha) {
 }
 
 /**
- * Dibuja el fondo en un canvas del tamaño de la pantalla.
+ * Dibuja el fondo en un canvas del tamaño de la pantalla y devuelve su contexto.
  * `view`: W, H, dpr, escala k, avance pos, vueltas turn, cartas por vuelta count, radios de la
  * órbita (rx, ry), puntero suavizado (mx, my), estela trail (pasos de retraso), opacidad de cada
  * forma (spiral, orbit) y tema (dark).
@@ -204,8 +204,10 @@ export function drawTrails(canvas, view) {
   const c = canvas.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, W, H);
+  c.globalAlpha = 1; // las cartas la dejan cambiada
   c.lineCap = 'butt'; // redondeadas, los tramos de la estela se solaparían en puntos
   const theme = view.dark ? THEMES.dark : THEMES.light;
   if (view.spiral > 0.005) drawSpiral(c, view, theme, view.spiral);
   if (view.orbit > 0.005) drawOrbit(c, view, theme, view.orbit);
+  return c;
 }

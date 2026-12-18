@@ -197,9 +197,19 @@ a {
   animation: drift var(--d) ease-in-out infinite alternate;
 }
 
+/* en táctil, las mismas manchas en un canvas pequeño (ver Backdrop.jsx) */
+.backdrop-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* con la inclinación del móvil el valor ya llega suavizado: una transición encima se reiniciaría
    en cada fotograma */
-.has-motion :is(.backdrop, .hero h1, .shell) {
+.has-motion :is(.hero h1, .shell) {
   transition: none;
 }
 

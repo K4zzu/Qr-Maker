@@ -416,20 +416,35 @@ const SAMPLE_OPTS = {
 const sideOf = (L) => Math.sqrt(L.w * L.h);
 
 /**
- * Variables CSS de una pieza: su ancho y alto respecto a la carta (que es cuadrada) y la zona
+ * Medidas de una pieza en lados de carta (la carta es un cuadrado de lado 1): ancho, alto y zona
  * de la lámina holográfica.
  */
-export function pieceBox({ format, qr, caption = '' }) {
+export function pieceGeometry({ format, qr, caption = '' }) {
   const L = layoutOf(format, qr.n, caption);
   const f = FOIL[format];
-  const pct = (v, total) => `${((v / total) * 100).toFixed(2)}%`;
-  const w = L.w - f.inset * 2;
-  const h = L.h - f.inset * 2 - f.bottom;
+  const side = sideOf(L);
   return {
-    '--pw': pct(L.w, sideOf(L)),
-    '--ph': pct(L.h, sideOf(L)),
-    '--foil': `${pct(f.inset, L.h)} ${pct(f.inset, L.w)} ${pct(f.inset + f.bottom, L.h)}`,
-    '--fr': `${pct(f.radius, w)} / ${pct(f.radius, h)}`,
+    w: L.w / side,
+    h: L.h / side,
+    foil: {
+      x: f.inset / side,
+      y: f.inset / side,
+      w: (L.w - f.inset * 2) / side,
+      h: (L.h - f.inset * 2 - f.bottom) / side,
+      r: f.radius / side,
+    },
+  };
+}
+
+/** Las mismas medidas como variables CSS (ver .holo en base.css). */
+export function pieceBox(sample) {
+  const { w, h, foil } = pieceGeometry(sample);
+  const pct = (v) => `${(v * 100).toFixed(2)}%`;
+  return {
+    '--pw': pct(w),
+    '--ph': pct(h),
+    '--foil': `${pct(foil.y / h)} ${pct(foil.x / w)} ${pct(1 - (foil.y + foil.h) / h)}`,
+    '--fr': `${pct(foil.r / foil.w)} / ${pct(foil.r / foil.h)}`,
   };
 }
 
@@ -448,23 +463,25 @@ export function renderSample(sample, px, canvas = makeCanvas(1, 1)) {
 
 let cache = null;
 
-/**
- * Muestras de la galería (se generan una sola vez). Cada una se guarda como imagen PNG
- * (`url`) para que las 30 cartas la compartan sin un canvas propio cada una: en iOS
- * la memoria total de canvas es limitada y, al superarla, los canvas salen en blanco.
- * Se conservan `art` y `qr` para volver a dibujarla nítida al ampliarla.
- */
+/** Muestras de la galería: obra, figura y QR. Se generan una sola vez. */
 export function getSamples() {
-  if (cache) return cache;
-  const scratch = makeCanvas(1, 1);
-  cache = ARTS.map((paint, i) => {
+  cache ??= ARTS.map((paint, i) => {
     const art = makeCanvas(ART_SIZE, ART_SIZE);
     paint(art.getContext('2d'), ART_SIZE, rng(i * 977 + 11));
-    const sample = { art, format: ART_FORMATS[i], qr: makeQR(`https://example.com/?m=${i + 1}`) };
-    // a doble resolución: las cartas se ven nítidas en pantallas de alta densidad
-    sample.url = renderSample(sample, SAMPLE_SIZE * 2, scratch).toDataURL('image/png');
-    return sample;
+    return { art, format: ART_FORMATS[i], qr: makeQR(`https://example.com/?m=${i + 1}`) };
   });
-  scratch.width = scratch.height = 0;
   return cache;
+}
+
+/**
+ * Imagen PNG de una muestra, para que las cartas hechas con HTML la compartan en vez de tener un
+ * canvas cada una. A doble resolución: nítida en pantallas de alta densidad.
+ */
+export function sampleUrl(sample) {
+  if (!sample.url) {
+    const canvas = renderSample(sample, SAMPLE_SIZE * 2);
+    sample.url = canvas.toDataURL('image/png');
+    canvas.width = canvas.height = 0;
+  }
+  return sample.url;
 }

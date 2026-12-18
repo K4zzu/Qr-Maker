@@ -60,10 +60,12 @@ imagen. Necesita HTTPS (o localhost); sin él, el botón no aparece. La foto no 
   (`useDeviceMotion`, `lib/motion.js`). Necesita HTTPS. En Android funciona directamente; en iOS
   hay que aceptar el permiso con el botón «Activar movimiento» de la galería. El punto de reposo
   se adapta a cómo se sostiene el móvil, y con «reducir movimiento» activado no se usa.
-- **Memoria de GPU:** las cartas fuera de pantalla llevan `data-off` y se ocultan
-  (`visibility: hidden`); en la espiral son justo las más grandes y sus texturas agotaban la
-  memoria de la GPU del móvil, que entonces borra y redibuja capas. En táctil las cartas no
-  tienen `perspective`, su sombra es más corta y el fondo de la carta ampliada no se desenfoca.
+- **Un solo canvas:** en táctil, las cartas se dibujan en el mismo canvas que el fondo
+  (`lib/gallery/sprites.js`) y las manchas de color en otro diminuto (`Backdrop.jsx`). Con una capa
+  del navegador por carta, la memoria gráfica del móvil se llenaba y las capas se borraban y
+  redibujaban. Con mouse siguen siendo HTML, por la inclinación y el brillo al pasar por encima.
+- **Orden de las cartas:** cuál va encima cambia poco a poco al pasar de espiral a órbita. Si
+  cambian todas en un fotograma, se ve como un parpadeo.
 - **Entrada de la galería:** preparar 30 cartas a la vez trababa los primeros fotogramas. Ahora las
   imágenes se decodifican y las capas se crean durante la pantalla de carga, con las cartas casi
   transparentes (`WARM_FRAMES` en `Gallery.jsx`), y el título se anima sin recalcular el texto.
@@ -87,7 +89,8 @@ src/
     qr/scan.js            lectura de prueba con jsQR
     gallery/samples.js    arte generativo de las muestras (9 obras con semilla fija, cada una con su figura)
     gallery/trails.js     fondo vivo: líneas en el mismo espacio (curva y profundidad) que las cartas
-    gallery/sheen.js      lámina holográfica de las cartas en móvil
+    gallery/sprites.js    cartas dibujadas en canvas, para táctil
+    gallery/sheen.js      brillo holográfico de esas cartas
     motion.js             de la orientación del móvil a la posición (-1..1)
     settings.js           valores por defecto, controles y persistencia
     image.js              carga, ajustes de imagen y descarga

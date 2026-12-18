@@ -10,13 +10,12 @@ export const pointer = { mx: 0, my: 0 };
 // página en cada fotograma (en móvil, al inclinarlo, bajaba a 25 fps). Las cartas de la galería
 // las necesitan solo con mouse: en táctil su brillo lo mueve el bucle de la galería.
 const TARGETS = [
-  '.backdrop',
   ".app[data-view='gallery'] .hero h1",
   ".app[data-view='studio'] .shell",
   '.info-pop.is-on',
   '.lightbox',
   '.booth',
-  ...(TOUCH ? [] : ['.gallery__stage']),
+  ...(TOUCH ? [] : ['.backdrop', '.gallery__stage']),
 ].join();
 
 /** Publica la posición en `pointer` y en las variables CSS --mx, --my, --gx y --gy. */

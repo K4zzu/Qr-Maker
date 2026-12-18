@@ -7,28 +7,16 @@ const STOPS = [
   [0.66, '#a77bff'],
   [0.8, '#a77bff00'],
 ];
-const SIDE = 160;
+const SPAN = 2.6; // la lámina es más grande que la carta y se desliza por debajo de ella
 
 /**
- * Pinta la lámina holográfica en el canvas pequeño de una carta. En móvil se desplaza con
- * transform: mover el degradado CSS obligaría a repintar cada carta en cada fotograma. Tiene que
- * ser un canvas: es una textura que la GPU estira, mientras que un <img> del mismo tamaño en
- * pantalla crea una capa a resolución completa por carta (inclinando el móvil bajaba a 25 fps).
+ * Degradado holográfico de una carta (x, y, w, h) según la inclinación `mx`, `my` (-1..1).
+ * `phase` lo desfasa del de las demás.
  */
-export function paintSheen(canvas) {
-  if (!canvas || canvas.width === SIDE) return;
-  canvas.width = canvas.height = SIDE;
-  const g = canvas.getContext('2d');
-  const grad = g.createLinearGradient(0, SIDE * 0.27, SIDE, SIDE * 0.73);
-  STOPS.forEach(([at, color]) => grad.addColorStop(at, color));
-  g.fillStyle = grad;
-  g.fillRect(0, 0, SIDE, SIDE);
-}
-
-/** Posición de la lámina de una carta según la inclinación (-1..1); `phase` la desfasa de las demás. */
-export function sheenTransform(mx, my, phase) {
-  // la lámina mide 260 % de la carta: puede correrse hasta 160/260 = 61,5 % de su tamaño
-  const x = (0.5 + 0.5 * Math.sin(mx * 2.2 + phase)) * -61.5;
-  const y = (0.5 + 0.5 * my) * -61.5;
-  return `translate3d(${x.toFixed(1)}%,${y.toFixed(1)}%,0)`;
+export function sheenGradient(c, x, y, w, h, { mx, my, phase }) {
+  const gx = x - (0.5 + 0.5 * Math.sin(mx * 2.2 + phase)) * w * (SPAN - 1);
+  const gy = y - (0.5 + 0.5 * my) * h * (SPAN - 1);
+  const g = c.createLinearGradient(gx, gy + h * SPAN * 0.27, gx + w * SPAN, gy + h * SPAN * 0.73);
+  STOPS.forEach(([at, color]) => g.addColorStop(at, color));
+  return g;
 }

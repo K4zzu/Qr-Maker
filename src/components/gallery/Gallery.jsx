@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HAS_CAMERA } from '../../lib/camera.js';
 import { clamp, REDUCE, TOUCH } from '../../lib/dom.js';
-import { getSamples, SAMPLE_SIZE } from '../../lib/gallery/samples.js';
-import { paintSheen, sheenTransform } from '../../lib/gallery/sheen.js';
+import { getSamples, SAMPLE_SIZE, sampleUrl } from '../../lib/gallery/samples.js';
+import { drawSprite, getSprites, hitSprite, warmSprites } from '../../lib/gallery/sprites.js';
 import { drawTrails, orbitScale, parallax, spiralAngle, spiralRadius, spiralScale } from '../../lib/gallery/trails.js';
 import { pointer } from '../../lib/pointer.js';
 import { scrambleEl } from '../../lib/scramble.js';
@@ -24,19 +24,37 @@ const CARDS = Array.from({ length: N }, (_, i) => ({
 const WARM_FRAMES = 12;
 const WARM_MS = 120;
 const FAINT = 0.01;
-const TRAIL_DPR = 1.5; // resolución del fondo: más no se nota y cuesta
+// resolución del canvas: en escritorio solo lleva líneas; en táctil, también las cartas
+const CANVAS_DPR = TOUCH ? 2 : 1.5;
 const DARK = window.matchMedia('(prefers-color-scheme: dark)');
 const wrap = (v) => ((v % N) + N) % N;
 
+/** Lo que la carta ampliada necesita de su carta de origen, cuando está dibujada en el canvas. */
+const canvasOrigin = (pose) => ({
+  style: {
+    set visibility(value) {
+      pose.hidden = value === 'hidden';
+    },
+  },
+  getBoundingClientRect: () => ({
+    left: pose.x - pose.side / 2,
+    top: pose.y - pose.side / 2,
+    width: pose.side,
+    height: pose.side,
+  }),
+});
+
 /**
  * Galería animada: 30 cartas holográficas en espiral logarítmica u órbita inclinada.
- * La posición de cada carta se calcula en un bucle requestAnimationFrame que escribe
- * directamente el transform en el DOM (sin renders de React por fotograma).
+ * La posición de cada carta se calcula en un bucle requestAnimationFrame, sin renders de React.
+ * Con mouse las cartas son elementos HTML, que se inclinan y brillan al pasar por encima; en
+ * táctil se dibujan en el mismo canvas que el fondo (ver lib/gallery/sprites.js).
  * `onPhoto` recibe la foto que se acepta en la cámara.
  * `onAskMotion` pide permiso para usar la inclinación del móvil (null si no hace falta).
  */
 export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
   const [samples] = useState(getSamples);
+  const [sprites] = useState(() => (TOUCH ? getSprites(samples) : null));
   const [mode, setMode] = useState('spiral');
   const [pop, setPop] = useState(null);
   const [lightbox, setLightbox] = useState(null);
@@ -49,7 +67,7 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
   const heroRef = useRef(null);
   const cursorRef = useRef(null);
   const cardEls = useRef([]);
-  const sheenEls = useRef([]);
+  const poses = useRef(CARDS.map(() => ({ x: 0, y: 0, side: 0, rot: 0, alpha: 0, depth: 0, off: true, hidden: false })));
   const trailsRef = useRef(null);
   const scales = useRef(new Float32Array(N).fill(1));
   const modeRef = useRef(mode);
@@ -67,7 +85,7 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
     hotCard: null,
     introT0: Infinity,
     warm: 0,
-    trailT: 0,
+    drawT: 0,
   });
 
   useEffect(() => {
@@ -113,6 +131,7 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
       size.H = window.innerHeight;
     };
     window.addEventListener('resize', onResize);
+    const order = CARDS.map((_, i) => i);
 
     const frame = (t) => {
       const dt = Math.min(50, t - lastT || 16);
@@ -134,33 +153,8 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
       const mix = s.mix;
       const R = Math.min(W * 0.46, 620);
 
-      // el fondo comparte espacio con las cartas: mismo avance y misma profundidad. En pantallas
-      // de muchos hercios no hace falta redibujarlo en cada fotograma
-      if (!warming && t - s.trailT > 7) {
-        s.trailT = t;
-        const shown = clamp(it / 1.4, 0, 1);
-        drawTrails(trailsRef.current, {
-          W,
-          H,
-          k,
-          dpr: Math.min(TRAIL_DPR, window.devicePixelRatio || 1),
-          pos: s.pos,
-          turn: s.pos / N,
-          count: N,
-          mx: s.pmx,
-          my: s.pmy,
-          trail: clamp((s.target - s.pos) * 0.9, -2.2, 2.2),
-          rx: R,
-          ry: H * 0.2,
-          spiral: shown * clamp(1 - mix * 1.6, 0, 1),
-          orbit: shown * clamp(mix * 1.6 - 0.6, 0, 1),
-          dark: DARK.matches,
-        });
-      }
-
       for (let i = 0; i < N; i++) {
-        const el = cardEls.current[i];
-        if (!el) continue;
+        const pose = poses.current[i];
         const p = wrap(i - s.pos);
         // espiral logarítmica: del centro hacia afuera
         const r = spiralRadius(p) * k;
@@ -187,9 +181,7 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
         let ssc = sc;
         let oo = o;
         let rot = CARDS[i].tilt * (1 - mix);
-        // las cartas fuera de pantalla (en la espiral, las de afuera son las más grandes) se
-        // ocultan: así el navegador no guarda sus texturas, que en móvil agotan la memoria
-        // de la GPU y hacen que las capas se borren y redibujen (parpadeo)
+        // las que quedan fuera de pantalla no se dibujan ni ocupan memoria gráfica
         const half = (SAMPLE_SIZE / 2) * sc * 1.45;
         const off = o < 0.01 || x + half < 0 || x - half > W || y + half < 0 || y - half > H;
         if (warming) {
@@ -207,20 +199,63 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
           rot -= (1 - ea) * 70;
           oo = Math.max(FAINT, o * Math.min(1, ai * 3));
         }
+        pose.x = xx;
+        pose.y = yy;
+        pose.side = SAMPLE_SIZE * ssc;
+        pose.rot = rot;
+        pose.alpha = oo;
+        pose.off = off;
+        // cuál va encima (0..1). Pasa poco a poco de un modo al otro: si todas cambiaran de orden
+        // en el mismo fotograma se vería como un parpadeo
+        pose.depth = p / N + ((z + 1) / 2 - p / N) * mix;
+
+        const el = cardEls.current[i];
+        if (!el) continue;
         el.style.transform = `translate3d(${xx.toFixed(1)}px,${yy.toFixed(1)}px,0) rotate(${rot.toFixed(2)}deg) scale(${ssc.toFixed(4)})`;
         // opacidad y orden solo cuando cambian: reescribirlos en cada fotograma obliga a
-        // recomponer las capas y en móvil se nota como parpadeo. El último valor se guarda en el
-        // elemento (_o, _z, _off) porque leerlo del DOM 30 veces por fotograma también cuesta
+        // recomponer las capas. El último valor se guarda en el elemento (_o, _z, _off) porque
+        // leerlo del DOM 30 veces por fotograma también cuesta
         const opacity = oo.toFixed(2);
         if (el._o !== opacity) el.style.opacity = el._o = opacity;
-        const zIndex = String(el === s.hotCard ? 499 : Math.round(mix > 0.5 ? (z + 1) * 100 : p * 10));
+        const zIndex = String(el === s.hotCard ? 499 : Math.round(pose.depth * 400));
         if (el._z !== zIndex) el.style.zIndex = el._z = zIndex;
         if (el._off !== off) el.toggleAttribute('data-off', (el._off = off));
-        // brillo holográfico con la inclinación del móvil
-        const sheen = sheenEls.current[i];
-        if (sheen && !off) {
-          const tf = sheenTransform(s.pmx, s.pmy, i * 2.3);
-          if (sheen._tf !== tf) sheen.style.transform = sheen._tf = tf;
+      }
+
+      // el fondo comparte espacio con las cartas: mismo avance y misma profundidad. En pantallas
+      // de muchos hercios no hace falta redibujarlo en cada fotograma
+      if (t - s.drawT > 7) {
+        s.drawT = t;
+        const shown = clamp(it / 1.4, 0, 1);
+        const dpr = Math.min(CANVAS_DPR, window.devicePixelRatio || 1);
+        const c = drawTrails(trailsRef.current, {
+          W,
+          H,
+          k,
+          dpr,
+          pos: s.pos,
+          turn: s.pos / N,
+          count: N,
+          mx: s.pmx,
+          my: s.pmy,
+          trail: clamp((s.target - s.pos) * 0.9, -2.2, 2.2),
+          rx: R,
+          ry: H * 0.2,
+          spiral: shown * clamp(1 - mix * 1.6, 0, 1),
+          orbit: shown * clamp(mix * 1.6 - 0.6, 0, 1),
+          dark: DARK.matches,
+        });
+        if (sprites && warming) warmSprites(c, sprites);
+        if (sprites) {
+          const moving = document.documentElement.classList.contains('has-motion');
+          const sheen = { mx: s.pmx, my: s.pmy, phase: 0, alpha: moving ? 0.32 : 0.07 };
+          order.sort((i, j) => poses.current[i].depth - poses.current[j].depth);
+          for (const i of order) {
+            const pose = poses.current[i];
+            if (pose.off || pose.hidden) continue;
+            sheen.phase = i * 2.3;
+            drawSprite(c, dpr, sprites[CARDS[i].sampleIndex % sprites.length], pose, sheen);
+          }
         }
       }
       raf = requestAnimationFrame(frame);
@@ -230,7 +265,7 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
     };
-  }, [active]);
+  }, [active, sprites]);
 
   // interacción: rueda, arrastre, teclado y el cursor "Ver"
   useEffect(() => {
@@ -249,7 +284,7 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
     const onMove = (e) => {
       const cardEl = e.target.closest?.('.g-card') ?? null;
       const on = !!cardEl && e.pointerType === 'mouse';
-      s.hotCard = cardEl;
+      s.hotCard = on ? cardEl : null;
       s.hover = on;
       const vc = cursorRef.current;
       vc.style.opacity = on ? 1 : 0;
@@ -291,6 +326,17 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
     if (sim.current.moved <= 6) setLightbox(i);
   };
 
+  // en táctil: la carta de más arriba que hay bajo el dedo
+  const openCardAt = (e) => {
+    let top = -1;
+    poses.current.forEach((pose, i) => {
+      const sprite = sprites[CARDS[i].sampleIndex % sprites.length];
+      if (pose.off || pose.alpha < 0.3 || !hitSprite(sprite, pose, e.clientX, e.clientY)) return;
+      if (top < 0 || pose.depth > poses.current[top].depth) top = i;
+    });
+    if (top >= 0) openCard(top);
+  };
+
   const togglePop = (key, e) => {
     e.currentTarget.querySelectorAll('.scr').forEach((el) => scrambleEl(el));
     setPop((cur) => (cur === key ? null : key));
@@ -311,39 +357,34 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
         <div className="gallery__trails" aria-hidden="true">
           <canvas ref={trailsRef} />
         </div>
-        <div className="gallery__stage" aria-label="Galería de códigos QR visuales de muestra">
-          {CARDS.map((card, i) => {
-            const sample = samples[card.sampleIndex % samples.length];
-            return (
-              <div
-                key={i}
-                className="g-card"
-                ref={(el) => {
-                  cardEls.current[i] = el;
-                }}
-                onClick={() => openCard(i)}
-              >
-                <HoloPiece
-                  sample={sample}
-                  style={{ '--o': card.holoOffset }}
-                  foil={
-                    TOUCH && (
-                      <canvas
-                        className="g-card__sheen"
-                        ref={(el) => {
-                          sheenEls.current[i] = el;
-                          paintSheen(el);
-                        }}
-                      />
-                    )
-                  }
+        {sprites ? (
+          <div
+            className="gallery__stage"
+            role="img"
+            aria-label="Galería de códigos QR visuales de muestra"
+            onClick={openCardAt}
+          />
+        ) : (
+          <div className="gallery__stage" aria-label="Galería de códigos QR visuales de muestra">
+            {CARDS.map((card, i) => {
+              const sample = samples[card.sampleIndex % samples.length];
+              return (
+                <div
+                  key={i}
+                  className="g-card"
+                  ref={(el) => {
+                    cardEls.current[i] = el;
+                  }}
+                  onClick={() => openCard(i)}
                 >
-                  <img src={sample.url} alt="" draggable={false} decoding="async" />
-                </HoloPiece>
-              </div>
-            );
-          })}
-        </div>
+                  <HoloPiece sample={sample} style={{ '--o': card.holoOffset }}>
+                    <img src={sampleUrl(sample)} alt="" draggable={false} decoding="async" />
+                  </HoloPiece>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <nav className="gnav gnav--top mono" aria-label="Principal">
           <Scramble text="QR Maker" auto />
@@ -410,7 +451,7 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
           <Lightbox
             sample={samples[CARDS[lightbox].sampleIndex % samples.length]}
             getOrigin={() => ({
-              el: cardEls.current[lightbox],
+              el: sprites ? canvasOrigin(poses.current[lightbox]) : cardEls.current[lightbox],
               scale: scales.current[lightbox],
               rotate: CARDS[lightbox].tilt * (1 - sim.current.mix),
             })}
