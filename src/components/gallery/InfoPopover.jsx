@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clamp, cx, REDUCE } from '../../lib/dom.js';
+import { modulesClip } from '../../lib/modules.js';
 import { decodeIn } from '../../lib/scramble.js';
 import Scramble from '../Scramble.jsx';
 
@@ -82,25 +83,16 @@ export default function InfoPopover({ which, onClose }) {
         // con tope: si un fotograma se retrasa, la animación no salta al final
         st.a = clamp(st.a + (dir * clamp(t - last, 0, 50)) / dur, 0, 1);
         last = t;
-        let path = '';
         f.clearRect(0, 0, w, h);
-        for (let r = 0, i = 0; r < rows; r++) {
-          let from = -1; // inicio del tramo de módulos visibles seguidos
-          for (let c = 0; c <= cols; c++) {
-            const v = c < cols ? (st.a * 1.25 - st.cells.th[i++]) / 0.25 : 0;
-            if (v <= 0) {
-              if (from >= 0) path += `M${from * CELL} ${r * CELL}H${c * CELL + 0.5}V${(r + 1) * CELL + 0.5}H${from * CELL}Z`;
-              from = -1;
-              continue;
-            }
-            if (from < 0) from = c;
-            if (v < 1) {
-              f.globalAlpha = 1 - v;
-              f.fillStyle = HOLO[(r + c) % 5];
-              f.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
-            }
+        const clip = modulesClip(cols, rows, CELL, (c, r) => {
+          const v = (st.a * 1.25 - st.cells.th[r * cols + c]) / 0.25;
+          if (v > 0 && v < 1) {
+            f.globalAlpha = 1 - v;
+            f.fillStyle = HOLO[(r + c) % 5];
+            f.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
           }
-        }
+          return v > 0;
+        });
         // terminado: al abrir cuando se completa, al cerrar cuando se vacía
         // (la comprobación depende del sentido: al cerrar se parte de a = 1)
         if (dir > 0 && st.a >= 1) {
@@ -114,7 +106,7 @@ export default function InfoPopover({ which, onClose }) {
           f.clearRect(0, 0, w, h);
           return;
         }
-        pop.style.clipPath = path ? `path("${path}")` : 'inset(100%)';
+        pop.style.clipPath = clip;
         st.raf = requestAnimationFrame(step);
       };
       step(last);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { REDUCE } from '../../lib/dom.js';
+import { flyToPreview } from '../../lib/flight.js';
 import { renderSample, SAMPLE_SIZE } from '../../lib/gallery/samples.js';
 import Scramble from '../Scramble.jsx';
 
@@ -8,6 +9,7 @@ const REST = 'translate(0,0) scale(1) rotate(0deg)';
 
 /**
  * Carta ampliada: vuela desde su sitio en la galería hasta el centro y vuelve al cerrar.
+ * Con «Crea el tuyo» no vuelve: viaja hasta la vista previa del estudio (lib/flight.js).
  * `getOrigin()` devuelve el elemento de la carta, su escala actual y su giro.
  * Se monta en <body> con un portal: dentro de la galería (position: fixed) quedaría
  * atrapada en su capa, por debajo del titular.
@@ -21,6 +23,7 @@ export default function Lightbox({ sample, getOrigin, onClosed }) {
   const restRect = useRef(null);
   const closing = useRef(false);
   const timer = useRef(0);
+  const cancelFlight = useRef(null);
 
   const fromTransform = useCallback(() => {
     const { el, scale, rotate } = getOrigin();
@@ -54,6 +57,7 @@ export default function Lightbox({ sample, getOrigin, onClosed }) {
     closeBtnRef.current.focus({ preventScroll: true });
     return () => {
       clearTimeout(timer.current);
+      cancelFlight.current?.();
       card.getAnimations?.().forEach((a) => a.cancel());
       originEl.style.visibility = '';
       // libera la memoria del canvas (en iOS es limitada)
@@ -85,6 +89,22 @@ export default function Lightbox({ sample, getOrigin, onClosed }) {
     timer.current = setTimeout(onClosed, 490);
   }, [fromTransform, getOrigin, onClosed]);
 
+  const goToStudio = (e) => {
+    // con Ctrl/Cmd/Shift el enlace se abre en otra pestaña: aquí no cambia nada
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (closing.current) return;
+    if (REDUCE) {
+      close();
+      return;
+    }
+    closing.current = true;
+    overlayRef.current.classList.remove('is-on');
+    overlayRef.current.classList.add('is-leaving');
+    cardRef.current.getAnimations?.().forEach((a) => a.cancel());
+    // el cambio de vista lo hace el propio enlace (#studio)
+    cancelFlight.current = flyToPreview(cardRef.current, onClosed);
+  };
+
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') close();
@@ -113,7 +133,7 @@ export default function Lightbox({ sample, getOrigin, onClosed }) {
           </div>
         </div>
         <div className="lightbox__actions mono">
-          <a className="pill mono" href="#studio" data-close>
+          <a className="pill mono" href="#studio" onClick={goToStudio}>
             <Scramble text="Crea el tuyo" />
           </a>
           <button className="mono lnk" data-close ref={closeBtnRef}>

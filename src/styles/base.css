@@ -66,14 +66,18 @@
   from { opacity: 0; filter: blur(14px); letter-spacing: 0.06em; }
   to { opacity: 1; filter: blur(0); letter-spacing: -0.035em; }
 }
-@keyframes ldspin {
-  0% { transform: rotate(0) scale(1); }
-  50% { transform: rotate(90deg) scale(0.78); }
-  100% { transform: rotate(180deg) scale(1); }
+@keyframes ldmod {
+  0% { opacity: 0; transform: scale(0) rotate(-90deg); background: var(--h); }
+  55% { opacity: 1; transform: scale(1.15); background: var(--h); }
+  100% { opacity: 1; transform: none; }
 }
-@keyframes ldin {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(0.45); }
+@keyframes ldwave {
+  0%, 60%, 100% { opacity: 1; }
+  30% { opacity: 0.35; }
+}
+@keyframes ldscan {
+  from { transform: translateY(-10px); }
+  to { transform: translateY(calc(var(--m) * 13 + 8px)); }
 }
 @keyframes pulse {
   50% { opacity: 0.25; transform: scale(0.6); }
@@ -190,36 +194,82 @@ a {
 
 /* ============ Carga ============ */
 .loader {
+  --m: 9px; /* lado de un módulo */
   position: fixed;
   inset: 0;
   z-index: 1000;
   background: var(--bg1);
   display: grid;
   place-items: center;
-  transition: opacity 0.55s, visibility 0.55s;
+  transition: opacity 0.4s 0.2s, visibility 0.4s 0.2s;
 }
 .loader.is-done {
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
 }
-.loader__mark {
-  width: 58px;
-  height: 58px;
-  border: 8px solid var(--pill);
-  display: grid;
-  place-items: center;
-  animation: ldspin 1.1s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+.loader__qr {
+  position: relative;
+  width: calc(var(--m) * 13);
+  height: calc(var(--m) * 13);
 }
-.loader__mark i {
-  width: 22px;
-  height: 22px;
+.loader__qr b,
+.loader__qr i {
+  position: absolute;
+  left: calc(var(--c) * var(--m));
+  top: calc(var(--r) * var(--m));
+  width: var(--m);
+  height: var(--m);
+  transition: translate 0.55s cubic-bezier(0.5, 0, 0.8, 0.4), scale 0.55s ease-in;
+}
+/* esquinas del QR */
+.loader__qr b {
+  width: calc(var(--m) * 5);
+  height: calc(var(--m) * 5);
+  border: var(--m) solid var(--pill);
+}
+.loader__qr b::after {
+  content: '';
+  position: absolute;
+  inset: var(--m);
   background: var(--pill);
-  animation: ldin 1.1s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+/* módulos: entran en diagonal con un destello de color y después los recorre una ola */
+.loader__qr i {
+  background: var(--pill);
+  animation:
+    ldmod 0.5s calc(var(--i) * 32ms) var(--ez) backwards,
+    ldwave 1.4s calc(1.2s + var(--i) * 50ms) ease-in-out infinite;
+}
+.loader__scan {
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #ff5fb0, #ffe66b, #5dffc1, #5cc8ff, #a77bff, transparent);
+  animation: ldscan 1.1s ease-in-out infinite alternate;
+  transition: opacity 0.15s;
+}
+.loader.is-done .loader__qr b,
+.loader.is-done .loader__qr i {
+  translate: calc(var(--dx) * 34px) calc(var(--dy) * 34px);
+  scale: 0.4;
+}
+.loader.is-done .loader__qr i {
+  animation: none;
+}
+.loader.is-done .loader__scan,
+.loader.is-done p {
+  opacity: 0;
+  animation: none;
 }
 .loader p {
   position: absolute;
-  top: calc(50% + 56px);
+  top: calc(50% + 92px);
   margin: 0;
+  transition: opacity 0.15s;
 }
 
 /* ============ Vistas ============ */

@@ -79,6 +79,8 @@ src/
     motion.js             de la orientación del móvil a la posición (-1..1)
     settings.js           valores por defecto, controles y persistencia
     image.js              carga, ajustes de imagen y descarga
+    flight.js             viaje de la carta ampliada hasta la vista previa del estudio
+    modules.js            recorte por módulos (paneles y llegada de la carta)
 ```
 
 ## Despliegue en GitHub Pages

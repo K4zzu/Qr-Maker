@@ -153,12 +153,14 @@ export default function Studio({ active }) {
     [qr, art, settings, fade, caption],
   );
 
-  // lectura de prueba con jsQR, 240 ms después del último cambio
+  // lectura de prueba con jsQR, 240 ms después del último cambio; si una carta de la galería
+  // viene volando hacia la vista previa espera a que llegue, para no trabar el viaje
   useEffect(() => {
     if (!active || !freshQr || !layout) return;
+    const delay = document.documentElement.classList.contains('is-flying') ? 1500 : 240;
     const t = setTimeout(() => {
       setScan({ for: buildOpts, ok: isReadable((unit) => buildOpts(unit, true), layout, text, !!art) });
-    }, 240);
+    }, delay);
     return () => clearTimeout(t);
   }, [active, freshQr, layout, buildOpts, text, art]);
 

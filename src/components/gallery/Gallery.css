@@ -234,6 +234,13 @@
 .lightbox.is-on::before {
   opacity: 1;
 }
+/* en vuelo hacia el estudio: ya no bloquea la página */
+.lightbox.is-leaving {
+  pointer-events: none;
+}
+.lightbox.is-leaving .lightbox__actions {
+  transition: opacity 0.15s;
+}
 .lightbox__inner {
   position: relative;
 }

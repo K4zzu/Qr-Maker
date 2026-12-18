@@ -13,11 +13,20 @@
     <meta property="og:title" content="QR Maker · Convierte tu QR en arte" />
     <meta property="og:description" content="Códigos QR visuales y escaneables, hechos en tu navegador." />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <script type="module" crossorigin src="./assets/index-CrEXSfdi.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BOe43U8V.css">
+    <script type="module" crossorigin src="./assets/index-CY2kJcpy.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CmUSaWoJ.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- lo mismo que pinta Loader.jsx, para no mostrar una página vacía mientras llega el JavaScript -->
+      <div class="loader" aria-hidden="true">
+        <div class="loader__qr">
+          <b style="--c: 0; --r: 0"></b>
+          <b style="--c: 8; --r: 0"></b>
+          <b style="--c: 0; --r: 8"></b>
+        </div>
+      </div>
+    </div>
     <noscript>QR Maker necesita JavaScript para funcionar.</noscript>
   </body>
 </html>
