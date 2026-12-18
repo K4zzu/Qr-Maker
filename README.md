@@ -86,7 +86,7 @@ src/
     qr/compose.js         de los ajustes del estudio a las opciones del motor
     qr/scan.js            lectura de prueba con jsQR
     gallery/samples.js    arte generativo de las muestras (9 obras con semilla fija, cada una con su figura)
-    gallery/trails.js     fondo vivo: líneas que siguen a las cartas y reaccionan al puntero
+    gallery/trails.js     fondo vivo: líneas en el mismo espacio (curva y profundidad) que las cartas
     gallery/sheen.js      lámina holográfica de las cartas en móvil
     motion.js             de la orientación del móvil a la posición (-1..1)
     settings.js           valores por defecto, controles y persistencia

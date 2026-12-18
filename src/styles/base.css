@@ -201,6 +201,12 @@ a {
   animation: drift var(--d) ease-in-out infinite alternate;
 }
 
+/* con la inclinación del móvil el valor ya llega suavizado: una transición encima se reiniciaría
+   en cada fotograma */
+.has-motion :is(.backdrop, .hero h1, .shell) {
+  transition: none;
+}
+
 /* ============ Carga ============ */
 .loader {
   --m: 9px; /* lado de un módulo */

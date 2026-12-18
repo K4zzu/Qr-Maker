@@ -2,16 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HAS_CAMERA } from '../../lib/camera.js';
 import { clamp, REDUCE, TOUCH } from '../../lib/dom.js';
 import { getSamples, SAMPLE_SIZE } from '../../lib/gallery/samples.js';
-import { getSheen, sheenTransform } from '../../lib/gallery/sheen.js';
-import {
-  createField,
-  drawTrails,
-  pointField,
-  spiralAngle,
-  spiralRadius,
-  stepField,
-  waveField,
-} from '../../lib/gallery/trails.js';
+import { paintSheen, sheenTransform } from '../../lib/gallery/sheen.js';
+import { drawTrails, orbitScale, parallax, spiralAngle, spiralRadius, spiralScale } from '../../lib/gallery/trails.js';
 import { pointer } from '../../lib/pointer.js';
 import { scrambleEl } from '../../lib/scramble.js';
 import CameraBooth from '../camera/CameraBooth.jsx';
@@ -59,7 +51,6 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
   const cardEls = useRef([]);
   const sheenEls = useRef([]);
   const trailsRef = useRef(null);
-  const field = useRef(createField());
   const scales = useRef(new Float32Array(N).fill(1));
   const modeRef = useRef(mode);
   const sim = useRef({
@@ -85,7 +76,6 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
 
   useEffect(() => {
     sim.current.paused = lightbox !== null || booth !== null;
-    if (sim.current.paused) field.current.on = false;
   }, [lightbox, booth]);
 
   // con la cámara delante la galería no se ve: no se gasta en animarla
@@ -116,6 +106,13 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
     let lastT = 0;
     const s = sim.current;
     s.warm = 0;
+    // leer el tamaño de la ventana en cada fotograma fuerza un recálculo de estilos
+    const size = { W: window.innerWidth, H: window.innerHeight };
+    const onResize = () => {
+      size.W = window.innerWidth;
+      size.H = window.innerHeight;
+    };
+    window.addEventListener('resize', onResize);
 
     const frame = (t) => {
       const dt = Math.min(50, t - lastT || 16);
@@ -132,38 +129,33 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
       s.mix += ((modeRef.current === 'orbit' ? 1 : 0) - s.mix) * Math.min(1, dt * 0.005);
       s.pmx += (pointer.mx - s.pmx) * Math.min(1, dt * 0.005);
       s.pmy += (pointer.my - s.pmy) * Math.min(1, dt * 0.005);
-      const W = window.innerWidth;
-      const H = window.innerHeight;
+      const { W, H } = size;
       const k = Math.min(W, H) / 900;
       const mix = s.mix;
       const R = Math.min(W * 0.46, 620);
 
-      // el fondo sigue a las cartas (también al arrastrar) y reacciona al puntero. En pantallas
+      // el fondo comparte espacio con las cartas: mismo avance y misma profundidad. En pantallas
       // de muchos hercios no hace falta redibujarlo en cada fotograma
       if (!warming && t - s.trailT > 7) {
-        const since = Math.min(50, t - s.trailT);
         s.trailT = t;
         const shown = clamp(it / 1.4, 0, 1);
-        stepField(field.current, since);
-        drawTrails(
-          trailsRef.current,
-          {
-            W,
-            H,
-            k,
-            dpr: Math.min(TRAIL_DPR, window.devicePixelRatio || 1),
-            cx: W / 2 - s.pmx * 8,
-            cy: H / 2 - s.pmy * 8,
-            pos: s.pos,
-            turn: s.pos / N,
-            rx: R,
-            ry: H * 0.2,
-            spiral: shown * clamp(1 - mix * 1.6, 0, 1),
-            orbit: shown * clamp(mix * 1.6 - 0.6, 0, 1),
-            dark: DARK.matches,
-          },
-          field.current,
-        );
+        drawTrails(trailsRef.current, {
+          W,
+          H,
+          k,
+          dpr: Math.min(TRAIL_DPR, window.devicePixelRatio || 1),
+          pos: s.pos,
+          turn: s.pos / N,
+          count: N,
+          mx: s.pmx,
+          my: s.pmy,
+          trail: clamp((s.target - s.pos) * 0.9, -2.2, 2.2),
+          rx: R,
+          ry: H * 0.2,
+          spiral: shown * clamp(1 - mix * 1.6, 0, 1),
+          orbit: shown * clamp(mix * 1.6 - 0.6, 0, 1),
+          dark: DARK.matches,
+        });
       }
 
       for (let i = 0; i < N; i++) {
@@ -175,17 +167,17 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
         const a = spiralAngle(p);
         const sx = W / 2 + Math.cos(a) * r * 1.12;
         const sy = H / 2 + Math.sin(a) * r;
-        const ss = (44 + r * 0.46) / SAMPLE_SIZE;
+        const ss = spiralScale(r);
         const so = Math.min(1, p / 1.4) * Math.min(1, (N - p) / 1.2);
         // órbita: anillo inclinado
         const b = ((i - s.pos) / N) * Math.PI * 2;
         const z = Math.cos(b);
         const ox = W / 2 + Math.sin(b) * R;
         const oy = H / 2 - z * H * 0.2 + H * 0.03;
-        const os = (0.26 + (0.34 * (z + 1)) / 2) * Math.max(0.6, k);
+        const os = orbitScale(z, k);
         const sc = ss + (os - ss) * mix;
         const o = so + (1 - so) * mix;
-        const par = 10 + sc * 90; // las cartas cercanas se desplazan más con el mouse
+        const par = parallax(sc); // las cartas cercanas se desplazan más con el mouse
         const x = sx + (ox - sx) * mix - s.pmx * par;
         const y = sy + (oy - sy) * mix - s.pmy * par;
         scales.current[i] = sc;
@@ -234,7 +226,10 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+    };
   }, [active]);
 
   // interacción: rueda, arrastre, teclado y el cursor "Ver"
@@ -250,9 +245,6 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
     const onDown = (e) => {
       s.drag = { x: e.clientX, y: e.clientY };
       s.moved = 0;
-      if (REDUCE) return;
-      pointField(field.current, e.clientX, e.clientY);
-      waveField(field.current, e.clientX, e.clientY);
     };
     const onMove = (e) => {
       const cardEl = e.target.closest?.('.g-card') ?? null;
@@ -262,19 +254,14 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
       const vc = cursorRef.current;
       vc.style.opacity = on ? 1 : 0;
       vc.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 14}px)`;
-      if (!REDUCE && !s.paused && (s.drag || e.pointerType === 'mouse')) pointField(field.current, e.clientX, e.clientY);
       if (!s.drag) return;
       const d = s.drag.y - e.clientY + (s.drag.x - e.clientX);
       s.moved += Math.abs(d);
       s.target += d * 0.008;
       s.drag = { x: e.clientX, y: e.clientY };
     };
-    const release = () => {
-      field.current.on = false;
-    };
-    const onUp = (e) => {
+    const onUp = () => {
       s.drag = null;
-      if (e.pointerType !== 'mouse') release();
     };
     const onKey = (e) => {
       if (s.paused) return;
@@ -287,7 +274,6 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
-    document.documentElement.addEventListener('pointerleave', release);
     window.addEventListener('keydown', onKey);
     return () => {
       root.removeEventListener('wheel', onWheel);
@@ -295,8 +281,6 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
-      document.documentElement.removeEventListener('pointerleave', release);
-      release();
       window.removeEventListener('keydown', onKey);
       s.hover = false;
       s.drag = null;
@@ -344,13 +328,11 @@ export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
                   style={{ '--o': card.holoOffset }}
                   foil={
                     TOUCH && (
-                      <img
+                      <canvas
                         className="g-card__sheen"
-                        src={getSheen()}
-                        alt=""
-                        draggable={false}
                         ref={(el) => {
                           sheenEls.current[i] = el;
+                          paintSheen(el);
                         }}
                       />
                     )

@@ -1,5 +1,3 @@
-import { makeCanvas } from '../dom.js';
-
 const STOPS = [
   [0.18, '#ff5fb000'],
   [0.3, '#ff5fb0'],
@@ -9,23 +7,22 @@ const STOPS = [
   [0.66, '#a77bff'],
   [0.8, '#a77bff00'],
 ];
-let url = '';
+const SIDE = 160;
 
 /**
- * Lámina holográfica como imagen pequeña compartida por todas las cartas. En móvil se desplaza
- * con transform: mover el degradado CSS obligaría a repintar cada carta en cada fotograma.
+ * Pinta la lámina holográfica en el canvas pequeño de una carta. En móvil se desplaza con
+ * transform: mover el degradado CSS obligaría a repintar cada carta en cada fotograma. Tiene que
+ * ser un canvas: es una textura que la GPU estira, mientras que un <img> del mismo tamaño en
+ * pantalla crea una capa a resolución completa por carta (inclinando el móvil bajaba a 25 fps).
  */
-export function getSheen() {
-  if (url) return url;
-  const c = makeCanvas(256, 256);
-  const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 68, 256, 188);
+export function paintSheen(canvas) {
+  if (!canvas || canvas.width === SIDE) return;
+  canvas.width = canvas.height = SIDE;
+  const g = canvas.getContext('2d');
+  const grad = g.createLinearGradient(0, SIDE * 0.27, SIDE, SIDE * 0.73);
   STOPS.forEach(([at, color]) => grad.addColorStop(at, color));
   g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
-  url = c.toDataURL('image/png');
-  c.width = c.height = 0;
-  return url;
+  g.fillRect(0, 0, SIDE, SIDE);
 }
 
 /** Posición de la lámina de una carta según la inclinación (-1..1); `phase` la desfasa de las demás. */
