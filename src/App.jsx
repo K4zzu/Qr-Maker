@@ -3,6 +3,7 @@ import Backdrop from './components/Backdrop.jsx';
 import Loader from './components/Loader.jsx';
 import Gallery from './components/gallery/Gallery.jsx';
 import Studio from './components/studio/Studio.jsx';
+import { useDeviceMotion } from './hooks/useDeviceMotion.js';
 import { useGlobalEffects } from './hooks/useGlobalEffects.js';
 import { useHashView } from './hooks/useHashView.js';
 import { useLoaded } from './hooks/useLoaded.js';
@@ -13,6 +14,7 @@ export default function App() {
   const { view, leaving } = useHashView();
   const loaded = useLoaded();
   useGlobalEffects();
+  const motion = useDeviceMotion();
 
   // al entrar en una vista sus textos se descifran, en cascada
   useEffect(() => {
@@ -26,7 +28,7 @@ export default function App() {
     <div className={cx('app', leaving && 'is-leaving')} data-view={view}>
       <Loader done={loaded} />
       <Backdrop />
-      <Gallery active={view === 'gallery'} loaded={loaded} />
+      <Gallery active={view === 'gallery'} loaded={loaded} onAskMotion={motion.canAsk ? motion.ask : null} />
       <Studio active={view === 'studio'} />
     </div>
   );

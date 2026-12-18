@@ -1,17 +1,17 @@
 import { useEffect } from 'react';
 import { clamp, REDUCE } from '../lib/dom.js';
-import { pointer } from '../lib/pointer.js';
+import { setPointer } from '../lib/pointer.js';
 import { scrambleEl } from '../lib/scramble.js';
 
 /**
  * Efectos que abarcan toda la página:
- * - parallax: el mouse se publica en variables CSS (--mx, --my, --gx, --gy) y en `pointer`;
+ * - parallax: el mouse se publica en variables CSS (--mx, --my, --gx, --gy) y en `pointer`
+ *   (en móvil lo hace la inclinación del teléfono: ver useDeviceMotion);
  * - inclinación 3D de cualquier elemento .tilt bajo el puntero;
  * - mezcla del texto al pasar el mouse y mezcla aleatoria de los textos [data-auto].
  */
 export function useGlobalEffects() {
   useEffect(() => {
-    const root = document.documentElement.style;
     let hot = null;
 
     const unhot = () => {
@@ -39,12 +39,7 @@ export function useGlobalEffects() {
 
     const onMove = (e) => {
       if (!REDUCE && e.pointerType === 'mouse') {
-        pointer.mx = (e.clientX / window.innerWidth) * 2 - 1;
-        pointer.my = (e.clientY / window.innerHeight) * 2 - 1;
-        root.setProperty('--mx', pointer.mx.toFixed(3));
-        root.setProperty('--my', pointer.my.toFixed(3));
-        root.setProperty('--gx', `${((pointer.mx + 1) * 50).toFixed(1)}%`);
-        root.setProperty('--gy', `${((pointer.my + 1) * 50).toFixed(1)}%`);
+        setPointer((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
       }
       // con el dedo no: al deslizar, las cartas pasan bajo el dedo y cada una se encendía
       // y apagaba con el brillo holográfico, lo que en móvil se veía como un parpadeo continuo

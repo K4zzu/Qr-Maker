@@ -307,5 +307,38 @@
     backdrop-filter: none;
     background: rgba(24, 10, 50, 0.72);
   }
+  /* inclinar el móvil mueve la lámina holográfica. Es una imagen que solo cambia de transform,
+     así no se repinta la carta; sin sensor no se muestra y no gasta memoria */
+  .holo .g-card__sheen {
+    display: none;
+  }
+  .has-motion .g-card .holo::before {
+    display: none;
+  }
+  .has-motion .holo .g-card__sheen {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 260%;
+    height: 260%;
+    max-width: none;
+    opacity: 0.32;
+    pointer-events: none;
+    will-change: transform;
+  }
+  /* en la carta ampliada, además se inclina en 3D como con el mouse */
+  .has-motion .lightbox .tilt {
+    --rx: calc(var(--mx, 0) * 12);
+    --ry: calc(var(--my, 0) * -12);
+    --px: var(--gx, 50%);
+    --py: var(--gy, 50%);
+    --ho: 0.34;
+    --go: 0.5;
+    transition: transform 0.12s linear;
+  }
+  /* mezcla normal: en "color-dodge" el brillo no se ve sobre el blanco de la carta */
+  .has-motion .lightbox .holo::before {
+    mix-blend-mode: normal;
+  }
 }
-

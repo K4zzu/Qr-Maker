@@ -49,7 +49,11 @@ suavizado y daban un falso aviso). Ver `src/lib/qr/scan.js`.
   mezclas de color sobre capas en movimiento (titular en `difference`, lámina holográfica en
   `color-dodge`) y el `backdrop-filter` del panel del estudio, que en GPUs de móvil hacen
   parpadear la pantalla. El titular pasa a blanco con sombra. La inclinación 3D y el brillo de
-  las cartas solo responden al mouse, no al dedo.
+  las cartas solo responden al mouse o a la inclinación del móvil, no al dedo.
+- **Inclinación:** al mover el teléfono se desplazan el fondo, las cartas y el brillo holográfico
+  (`useDeviceMotion`, `lib/motion.js`). Necesita HTTPS. En Android funciona directamente; en iOS
+  hay que aceptar el permiso con el botón «Activar movimiento» de la galería. El punto de reposo
+  se adapta a cómo se sostiene el móvil, y con «reducir movimiento» activado no se usa.
 - **Memoria de GPU:** las cartas fuera de pantalla llevan `data-off` y se ocultan
   (`visibility: hidden`); en la espiral son justo las más grandes y sus texturas agotaban la
   memoria de la GPU del móvil, que entonces borra y redibuja capas. En táctil las cartas no
@@ -65,12 +69,14 @@ src/
     Disclosure.jsx        <details> con animación
     gallery/              galería animada, carta ampliada y panel de créditos
     studio/               estudio: controles, vista previa, exportación y FAQ
-  hooks/                  ruta por hash, pantalla de carga, parallax e inclinación 3D
+  hooks/                  ruta por hash, pantalla de carga, parallax, inclinación 3D y del móvil
   lib/
     qr/core.js            motor de render (funciones puras sobre canvas)
     qr/generate.js        matriz del QR
     qr/scan.js            lectura de prueba con jsQR
     gallery/samples.js    arte generativo de las muestras (9 obras con semilla fija)
+    gallery/sheen.js      lámina holográfica de las cartas en móvil
+    motion.js             de la orientación del móvil a la posición (-1..1)
     settings.js           valores por defecto, controles y persistencia
     image.js              carga, ajustes de imagen y descarga
 ```

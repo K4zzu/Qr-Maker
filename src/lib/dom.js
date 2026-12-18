@@ -4,6 +4,10 @@
 export const REDUCE =
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** true en pantallas táctiles; coincide con la media query de los estilos para móvil. */
+export const TOUCH =
+  typeof window !== 'undefined' && window.matchMedia('(hover: none), (pointer: coarse)').matches;
+
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
 export const easeOutCubic = (p) => 1 - Math.pow(1 - p, 3);

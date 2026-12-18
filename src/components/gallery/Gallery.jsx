@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { clamp, REDUCE } from '../../lib/dom.js';
+import { clamp, REDUCE, TOUCH } from '../../lib/dom.js';
 import { getSamples, SAMPLE_SIZE } from '../../lib/gallery/samples.js';
+import { getSheen, sheenTransform } from '../../lib/gallery/sheen.js';
 import { pointer } from '../../lib/pointer.js';
 import { scrambleEl } from '../../lib/scramble.js';
 import Scramble from '../Scramble.jsx';
@@ -20,8 +21,9 @@ const wrap = (v) => ((v % N) + N) % N;
  * Galería animada: 30 cartas holográficas en espiral logarítmica u órbita inclinada.
  * La posición de cada carta se calcula en un bucle requestAnimationFrame que escribe
  * directamente el transform en el DOM (sin renders de React por fotograma).
+ * `onAskMotion` pide permiso para usar la inclinación del móvil (null si no hace falta).
  */
-export default function Gallery({ active, loaded }) {
+export default function Gallery({ active, loaded, onAskMotion }) {
   const [samples] = useState(getSamples);
   const [mode, setMode] = useState('spiral');
   const [pop, setPop] = useState(null);
@@ -34,6 +36,7 @@ export default function Gallery({ active, loaded }) {
   const heroRef = useRef(null);
   const cursorRef = useRef(null);
   const cardEls = useRef([]);
+  const sheenEls = useRef([]);
   const scales = useRef(new Float32Array(N).fill(1));
   const modeRef = useRef(mode);
   const sim = useRef({
@@ -144,6 +147,12 @@ export default function Gallery({ active, loaded }) {
         const half = (SAMPLE_SIZE / 2) * Math.abs(ssc) * 1.45;
         const off = oo < 0.01 || xx + half < 0 || xx - half > W || yy + half < 0 || yy - half > H;
         if (off !== ('off' in el.dataset)) el.toggleAttribute('data-off', off);
+        // brillo holográfico con la inclinación del móvil
+        const sheen = sheenEls.current[i];
+        if (sheen && !off) {
+          const tf = sheenTransform(s.pmx, s.pmy, i * 2.3);
+          if (sheen._tf !== tf) sheen.style.transform = sheen._tf = tf;
+        }
       }
       raf = requestAnimationFrame(frame);
     };
@@ -234,6 +243,17 @@ export default function Gallery({ active, loaded }) {
             >
               <div className="tilt holo" style={{ '--o': card.holoOffset }}>
                 <img src={samples[card.sampleIndex % samples.length].url} alt="" draggable={false} decoding="async" />
+                {TOUCH && (
+                  <img
+                    className="g-card__sheen"
+                    src={getSheen()}
+                    alt=""
+                    draggable={false}
+                    ref={(el) => {
+                      sheenEls.current[i] = el;
+                    }}
+                  />
+                )}
               </div>
             </div>
           ))}
@@ -267,9 +287,15 @@ export default function Gallery({ active, loaded }) {
           >
             <Scramble text="Créditos" />
           </button>
-          <span className="hint">
-            <Scramble text="Desliza para explorar" auto />
-          </span>
+          {onAskMotion ? (
+            <button className="mono lnk" onClick={onAskMotion}>
+              <Scramble text="Activar movimiento" />
+            </button>
+          ) : (
+            <span className="hint">
+              <Scramble text="Desliza para explorar" auto />
+            </span>
+          )}
           <button
             className="mono lnk"
             data-open="about"
