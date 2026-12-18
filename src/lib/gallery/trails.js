@@ -1,129 +1,158 @@
-import { clamp, makeCanvas } from '../dom.js';
-
 /**
- * Fondo de la galería: cintas de luz holográfica que siguen la misma curva que las cartas, con
- * unos pocos módulos viajando por ellas. Cada fondo se dibuja una sola vez en un canvas y
- * después solo cambia su transform, así que animarlo casi no cuesta.
+ * Fondo de la galería: sigue la misma curva que las cartas. Cada dibujo se hace una sola vez en
+ * un canvas y después solo cambia su transform, así que animarlo casi no cuesta.
+ *
+ * Hay dos estilos para comparar: `lineas` (trazos finos, como un mapa astronómico) y
+ * `estrellas` (polvo de estrellas). Se elige con ?fondo=lineas o ?fondo=estrellas.
  */
+import { rng } from './samples.js';
+
 const TAU = Math.PI * 2;
-// colores del holograma, de un borde al otro de la cinta: violeta en el centro, que es el color
-// de la página, y los demás hacia los bordes
-const FOIL = [
-  [255, 220, 120],
-  [255, 110, 190],
-  [185, 135, 255],
-  [100, 190, 255],
-  [93, 255, 203],
-];
-const MODULE = '#f3edff';
-const GLOW_ALPHA = 0.62;
-const GLOW_PX = 320; // la luz es difusa: basta una imagen pequeña ampliada
 
 /** Espiral logarítmica de las cartas: radio y ángulo de la posición `p` (0 = centro). */
 export const spiralRadius = (p) => 64 * Math.exp(0.118 * p);
 export const spiralAngle = (p) => p * 0.72 + 1.2;
 
 // medio lado de cada dibujo, en sus propias unidades
-const SPIRAL_HALF = 1500;
+export const SPIRAL_HALF = 1320;
 const ORBIT_HALF = 1000;
 const ORBIT_R = 480; // radio del anillo de las cartas
 /** Lado en CSS de los canvas; el tamaño final lo da el transform. */
 export const TRAIL_SIZE = 1000;
 
+const THEMES = {
+  dark: { line: '#c4b5fd', accent: '#f0abfc', stars: ['#ffffff', '#ffffff', '#d8ccff', '#f5b8ff', '#a5d8ff'] },
+  light: { line: '#5b21b6', accent: '#a21caf', stars: ['#5b21b6', '#6d28d9', '#7c3aed', '#a21caf', '#3730a3'] },
+};
+
 function prepare(canvas, half) {
   const c = canvas.getContext('2d');
   const k = canvas.width / (half * 2);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 1;
+  c.clearRect(0, 0, canvas.width, canvas.height);
   c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2);
   return c;
 }
 
-function module(c, r, a, size, color, alpha) {
-  c.save();
-  c.rotate(a);
-  c.translate(r, 0);
+function dot(c, r, a, radius, color, alpha) {
   c.globalAlpha = alpha;
   c.fillStyle = color;
-  c.fillRect(-size / 2, -size / 2, size, size);
-  c.restore();
+  c.beginPath();
+  c.arc(Math.cos(a) * r, Math.sin(a) * r, radius, 0, TAU);
+  c.fill();
 }
 
-/** Perfil de la cinta a distancia `d` de su centro (-1..1 = ancho visible): color e intensidad. */
-function foilAt(d) {
-  const t = clamp((d + 1) / 2, 0, 1) * (FOIL.length - 1);
-  const i = Math.min(FOIL.length - 2, Math.floor(t));
-  const f = t - i;
-  return [0, 1, 2].map((c) => FOIL[i][c] + (FOIL[i + 1][c] - FOIL[i][c]) * f);
-}
-const bell = (d) => Math.exp(-d * d * 3.2);
-
-/** Pinta la luz punto a punto: `at(x, y)` devuelve [distancia al centro de la cinta, fuerza]. */
-function drawGlow(c, half, at) {
-  const glow = makeCanvas(GLOW_PX, GLOW_PX);
-  const g = glow.getContext('2d');
-  const img = g.createImageData(GLOW_PX, GLOW_PX);
-  for (let i = 0, y = 0; y < GLOW_PX; y++) {
-    for (let x = 0; x < GLOW_PX; x++, i += 4) {
-      const [d, power] = at(((x + 0.5) / GLOW_PX - 0.5) * 2 * half, ((y + 0.5) / GLOW_PX - 0.5) * 2 * half);
-      const alpha = bell(d) * power * GLOW_ALPHA;
-      if (alpha < 0.004) continue;
-      const rgb = foilAt(d);
-      img.data[i] = rgb[0];
-      img.data[i + 1] = rgb[1];
-      img.data[i + 2] = rgb[2];
-      img.data[i + 3] = alpha * 255;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  c.globalAlpha = 1;
-  c.imageSmoothingQuality = 'high';
-  c.drawImage(glow, -half, -half, half * 2, half * 2);
-  glow.width = glow.height = 0;
+function star(c, r, a, radius, color, alpha) {
+  // las grandes llevan un halo
+  if (radius > 2.6) dot(c, r, a, radius * 2.6, color, alpha * 0.16);
+  dot(c, r, a, radius, color, alpha);
 }
 
-// los brazos van entre las vueltas de las cartas, para que no los tapen
-const ARM_SHIFT = Math.PI / 2;
-
-/**
- * Dos brazos en espiral, como una galaxia. El dibujo se repite en cada paso de `p` para que el
- * bucle no se note: por eso el color cambia a lo ancho de la cinta y no a lo largo.
+/*
+ * Los dibujos en espiral deben quedar iguales al avanzar un paso de `p` (girar 0.72 y escalar):
+ * así el bucle no se nota. Por eso los tamaños crecen con el radio y todo se repite en cada paso.
  */
-export function drawSpiral(canvas) {
-  const c = prepare(canvas, SPIRAL_HALF);
-  drawGlow(c, SPIRAL_HALF, (x, y) => {
-    const r = Math.hypot(x, y);
-    const p = Math.log(r / spiralRadius(0)) / 0.118;
-    // ángulo hasta el brazo más cercano: -0.5..0.5 de la separación entre brazos
-    const turn = (Math.atan2(y, x) - spiralAngle(p) - ARM_SHIFT) / Math.PI;
-    return [(turn - Math.round(turn)) / 0.36, clamp((r - 10) / 50, 0, 1)];
-  });
-  for (let arm = 0; arm < 2; arm++) {
-    for (let j = -16; spiralRadius(j / 2) < SPIRAL_HALF; j++) {
-      const p = j / 2 + arm * 0.25;
-      const big = j % 2 === 0;
-      const r = spiralRadius(p);
-      module(c, r, spiralAngle(p) + ARM_SHIFT + Math.PI * arm, r * (big ? 0.036 : 0.018), MODULE, big ? 1 : 0.8);
+const SPIRAL = {
+  lineas(c, theme) {
+    const arms = 6;
+    for (let arm = 0; arm < arms; arm++) {
+      const turn = (arm / arms) * TAU + Math.PI / 6;
+      const main = arm % 3 === 0;
+      c.globalAlpha = main ? 0.7 : 0.35;
+      // el trazo se afina hacia el centro: es una figura rellena entre sus dos bordes
+      const width = main ? 0.0026 : 0.0018;
+      const edge = (p, side) => {
+        const r = spiralRadius(p) * (1 + side * width);
+        c.lineTo(Math.cos(spiralAngle(p) + turn) * r, Math.sin(spiralAngle(p) + turn) * r);
+      };
+      const end = Math.log(SPIRAL_HALF / 64) / 0.118;
+      c.fillStyle = theme.line;
+      c.beginPath();
+      for (let p = -10; p < end; p += 0.05) edge(p, 1);
+      for (let p = end; p > -10; p -= 0.05) edge(p, -1);
+      c.fill();
+      if (!main) continue;
+      // un astro en cada paso: punto con su órbita alrededor
+      for (let p = -10; spiralRadius(p) < SPIRAL_HALF; p++) {
+        const r = spiralRadius(p);
+        const a = spiralAngle(p) + turn;
+        dot(c, r, a, r * 0.009, theme.accent, 1);
+        c.strokeStyle = theme.line;
+        c.lineWidth = r * 0.003;
+        c.globalAlpha = 0.6;
+        c.beginPath();
+        c.arc(Math.cos(a) * r, Math.sin(a) * r, r * 0.022, 0, TAU);
+        c.stroke();
+        c.globalAlpha = 0.7;
+      }
     }
-  }
+  },
+  estrellas(c, theme) {
+    const random = rng(7);
+    for (let i = 0; i < 46; i++) {
+      const p0 = random();
+      const a0 = random() * TAU;
+      const size = 0.0016 + random() ** 4 * 0.0068;
+      const color = theme.stars[(random() * theme.stars.length) | 0];
+      const alpha = 0.35 + random() * 0.65;
+      for (let p = p0 - 10; spiralRadius(p) < SPIRAL_HALF; p++) {
+        const r = spiralRadius(p);
+        star(c, r, a0 + 0.72 * (p - p0), Math.max(0.8, r * size), color, alpha);
+      }
+    }
+  },
+};
+
+const ORBIT = {
+  lineas(c, theme) {
+    [0.6, 0.8, 1, 1.28, 1.62, 2].forEach((ring, n) => {
+      const main = n % 2 === 0;
+      c.strokeStyle = theme.line;
+      c.lineWidth = main ? 2.6 : 1.8;
+      c.globalAlpha = main ? 0.6 : 0.3;
+      c.beginPath();
+      c.arc(0, 0, ORBIT_R * ring, 0, TAU);
+      c.stroke();
+      // planetas repartidos por cada órbita
+      const count = 2 + n;
+      for (let j = 0; j < count; j++) {
+        const a = (j / count) * TAU + n * 1.1;
+        dot(c, ORBIT_R * ring, a, main ? 7 : 5, theme.accent, 1);
+        c.strokeStyle = theme.line;
+        c.globalAlpha = 0.6;
+        c.lineWidth = 1.8;
+        c.beginPath();
+        c.arc(Math.cos(a) * ORBIT_R * ring, Math.sin(a) * ORBIT_R * ring, 15, 0, TAU);
+        c.stroke();
+      }
+    });
+  },
+  estrellas(c, theme) {
+    const random = rng(11);
+    for (let i = 0; i < 1500; i++) {
+      // dos anillos densos y polvo suelto alrededor
+      const spread = (random() + random() + random() - 1.5) / 1.5;
+      const kind = random();
+      const ring = kind < 0.5 ? 1 + spread * 0.42 : kind < 0.8 ? 1.6 + spread * 0.3 : 0.5 + random() * 1.55;
+      const radius = 1.3 + random() ** 4 * 4.4;
+      const color = theme.stars[(random() * theme.stars.length) | 0];
+      star(c, ORBIT_R * ring, random() * TAU, radius, color, 0.35 + random() * 0.65);
+    }
+  },
+};
+
+/** Estilo pedido en la dirección (?fondo=...); por defecto, líneas. */
+export function trailStyle(search) {
+  const name = new URLSearchParams(search).get('fondo');
+  return Object.hasOwn(SPIRAL, name ?? '') ? name : 'lineas';
 }
 
-/** Anillo de luz por donde van las cartas y otro exterior más tenue, como los de Saturno. */
-export function drawOrbit(canvas) {
-  const c = prepare(canvas, ORBIT_HALF);
-  drawGlow(c, ORBIT_HALF, (x, y) => {
-    const r = Math.hypot(x, y) / ORBIT_R;
-    const a = Math.atan2(y, x);
-    const outer = r > 1.42;
-    // dos zonas más brillantes, que recorren el anillo al girar
-    const shine = 0.5 + 0.5 * Math.cos(a * 2 + (outer ? 1.6 : 0)) ** 2;
-    return outer ? [(r - 1.68) / 0.26, 0.6 * shine] : [(r - 1) / 0.42, shine];
-  });
-  [0.72, 1.28, 1.68].forEach((ring, n) => {
-    const count = 10 + n * 4;
-    for (let j = 0; j < count; j++) {
-      const big = j % 2 === 0;
-      module(c, ORBIT_R * ring, ((j + n * 0.3) / count) * TAU, big ? 16 : 8, MODULE, big ? 1 : 0.8);
-    }
-  });
+/** Dibuja los dos fondos, el de espiral y el de órbita, para el tema claro u oscuro. */
+export function drawTrails(spiral, orbit, style, dark) {
+  const theme = dark ? THEMES.dark : THEMES.light;
+  SPIRAL[style](prepare(spiral, SPIRAL_HALF), theme);
+  ORBIT[style](prepare(orbit, ORBIT_HALF), theme);
 }
 
 /**

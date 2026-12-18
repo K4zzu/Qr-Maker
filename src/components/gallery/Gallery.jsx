@@ -3,13 +3,13 @@ import { clamp, REDUCE, TOUCH } from '../../lib/dom.js';
 import { getSamples, SAMPLE_SIZE } from '../../lib/gallery/samples.js';
 import { getSheen, sheenTransform } from '../../lib/gallery/sheen.js';
 import {
-  drawOrbit,
-  drawSpiral,
+  drawTrails,
   orbitTransform,
   spiralAngle,
   spiralRadius,
   spiralTransform,
   TRAIL_SIZE,
+  trailStyle,
 } from '../../lib/gallery/trails.js';
 import { pointer } from '../../lib/pointer.js';
 import { scrambleEl } from '../../lib/scramble.js';
@@ -30,7 +30,7 @@ const CARDS = Array.from({ length: N }, (_, i) => ({
 const WARM_FRAMES = 12;
 const WARM_MS = 120;
 const FAINT = 0.01;
-const TRAIL_PX = TOUCH ? 1200 : 2000; // resolución de los rastros del fondo
+const TRAIL_PX = TOUCH ? 1800 : 2400; // resolución de los rastros del fondo
 const TRAIL_STYLE = { width: TRAIL_SIZE, height: TRAIL_SIZE };
 const wrap = (v) => ((v % N) + N) % N;
 
@@ -94,8 +94,12 @@ export default function Gallery({ active, loaded, onAskMotion }) {
 
   // rastros del fondo: se dibujan una vez y el bucle solo los mueve
   useEffect(() => {
-    drawSpiral(spiralRef.current);
-    drawOrbit(orbitRef.current);
+    const dark = window.matchMedia('(prefers-color-scheme: dark)');
+    const style = trailStyle(window.location.search);
+    const draw = () => drawTrails(spiralRef.current, orbitRef.current, style, dark.matches);
+    draw();
+    dark.addEventListener('change', draw);
+    return () => dark.removeEventListener('change', draw);
   }, []);
 
   // entrada: las cartas salen del centro y el título se enfoca
