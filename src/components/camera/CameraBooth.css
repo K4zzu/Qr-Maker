@@ -1,0 +1,294 @@
+/* la cabina es siempre oscura, también en tema claro: enmarca mejor la foto */
+.booth {
+  --ink: #f3edff;
+  --pill: #e9deff;
+  --pill-ink: #1a1026;
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  color: var(--ink);
+  outline: none;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.booth__fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.booth__close {
+  position: absolute;
+  z-index: 2;
+  top: max(14px, env(safe-area-inset-top));
+  right: 24px;
+  padding: 10px 0;
+}
+.booth__body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 56px 20px 24px;
+}
+.booth__close,
+.booth__title,
+.booth__note,
+.booth__actions {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.35s, transform 0.5s var(--ez);
+}
+.booth__stage {
+  opacity: 0;
+  scale: 0.86;
+  transition: opacity 0.35s, scale 0.6s var(--spring);
+}
+.booth.is-open :is(.booth__close, .booth__title, .booth__note, .booth__actions) {
+  opacity: 1;
+  transform: none;
+}
+.booth.is-open .booth__stage {
+  opacity: 1;
+  scale: 1;
+}
+.booth.is-open .booth__note {
+  transition-delay: 0.08s;
+}
+.booth.is-open .booth__actions {
+  transition-delay: 0.14s;
+}
+/* foto aceptada: se va todo menos la carta, que viaja al estudio */
+.booth.is-leaving {
+  pointer-events: none;
+}
+.booth.is-leaving :is(.booth__close, .booth__title, .booth__note, .booth__actions) {
+  opacity: 0;
+  transition-duration: 0.15s;
+  transition-delay: 0s;
+}
+.booth.is-leaving .booth__cover {
+  display: none;
+}
+
+.booth__title {
+  margin: 0;
+  min-height: 1.2em;
+  font-weight: 600;
+  font-size: clamp(24px, 4.4vw, 38px);
+  letter-spacing: -0.03em;
+  text-align: center;
+}
+.booth__card {
+  position: relative;
+  width: min(82vw, 52vh, 460px);
+  width: min(82vw, 52dvh, 460px);
+  aspect-ratio: 1;
+  perspective: 1000px;
+}
+
+/* ============ Visor ============ */
+.booth__view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #1f1433;
+}
+.booth__view.is-hidden {
+  visibility: hidden;
+}
+.booth__view video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.booth__view video.is-mirrored {
+  transform: scaleX(-1);
+}
+/* las tres esquinas de un QR enmarcan la foto */
+.booth__view b {
+  position: absolute;
+  width: 15%;
+  aspect-ratio: 1;
+  border: clamp(5px, 1.3vmin, 9px) solid #fff;
+  opacity: 0.92;
+}
+.booth__view b::after {
+  content: '';
+  position: absolute;
+  inset: 24%;
+  background: #fff;
+}
+.booth__view b:nth-of-type(1) {
+  left: 5%;
+  top: 5%;
+}
+.booth__view b:nth-of-type(2) {
+  right: 5%;
+  top: 5%;
+}
+.booth__view b:nth-of-type(3) {
+  left: 5%;
+  bottom: 5%;
+}
+@keyframes boothscan {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+.booth__scan {
+  position: absolute;
+  inset: 0;
+  animation: boothscan 2.6s ease-in-out infinite alternate;
+}
+.booth__scan::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ff5fb0, #ffe66b, #5dffc1, #5cc8ff, #a77bff, transparent);
+}
+.booth:not([data-phase='live']) .booth__scan {
+  animation-play-state: paused;
+}
+/* el telón sobresale un poco: hay figuras más altas que la carta */
+.booth__cover {
+  position: absolute;
+  inset: -7%;
+  width: 114%;
+  height: 114%;
+  pointer-events: none;
+}
+.booth__flash {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.booth__wait {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 46px;
+  height: 46px;
+  border: 8px solid var(--pill);
+  animation: pulse 1s ease-in-out infinite;
+}
+.booth__error {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 12%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  line-height: 1.55;
+  border: 1px dashed rgba(233, 222, 255, 0.4);
+  border-radius: 14px;
+}
+.has-motion .booth .tilt {
+  --rx: calc(var(--mx, 0) * 12);
+  --ry: calc(var(--my, 0) * -12);
+  --px: var(--gx, 50%);
+  --py: var(--gy, 50%);
+  --ho: 0.3;
+  transition: transform 0.12s linear;
+}
+
+/* ============ Acciones ============ */
+.booth__note {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: 11px;
+  text-align: center;
+  color: #b9a3e6;
+}
+.booth__actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 78px;
+}
+.booth__side {
+  width: 72px;
+  text-align: center;
+}
+.booth__ghost {
+  padding: 10px 18px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(233, 222, 255, 0.45);
+  transition: background 0.3s, transform 0.3s var(--spring);
+}
+.booth__ghost:hover {
+  background: rgba(233, 222, 255, 0.12);
+  transform: translateY(-2px);
+}
+.booth__shutter {
+  width: 74px;
+  height: 74px;
+  padding: 7px;
+  border: 4px solid #fff;
+  border-radius: 20px;
+  transition: transform 0.25s var(--spring), opacity 0.3s;
+}
+.booth__shutter i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: #fff;
+  transition: transform 0.2s var(--spring);
+}
+.booth__shutter:hover {
+  transform: scale(1.06);
+}
+.booth__shutter:active i {
+  transform: scale(0.8);
+}
+.booth__shutter:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (max-height: 520px) {
+  .booth__body {
+    gap: 8px;
+    padding: 12px 20px;
+  }
+  .booth__title {
+    font-size: 20px;
+  }
+}
+
+/* ============ Botón del inicio ============ */
+.cam-cta {
+  position: absolute;
+  z-index: 600;
+  left: 50%;
+  bottom: 62px;
+  translate: -50% 0;
+  white-space: nowrap;
+  box-shadow: 0 10px 30px rgba(20, 8, 45, 0.35);
+}
+/* icono: una esquina de QR */
+.cam-cta::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  padding: 2px;
+  border: 2px solid currentColor;
+  background: currentColor content-box;
+}
+@media (max-width: 640px) {
+  .cam-cta {
+    bottom: 92px;
+  }
+}

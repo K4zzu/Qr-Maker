@@ -34,6 +34,12 @@ Cada cambio se prueba con jsQR a dos tamaños de módulo: 6 px y uno pequeño co
 (3 px con imagen; 4 px sin imagen, porque a 3 px los puntos sin fondo quedan grises por el
 suavizado y daban un falso aviso). Ver `src/lib/qr/scan.js`.
 
+## Cámara
+
+El botón «Foto a QR» del inicio abre la cámara, toma una foto y la enseña ya convertida en QR con
+los ajustes actuales del estudio (enlace, figura, puntos). Si se acepta, pasa al estudio como
+imagen. Necesita HTTPS (o localhost); sin él, el botón no aparece. La foto no se sube a ningún sitio.
+
 ## Notas para móvil
 
 - **Memoria de canvas en iOS:** Safari limita la memoria total de canvas y, al superarla, los
@@ -71,19 +77,23 @@ src/
     Scramble.jsx          texto que se mezcla
     Disclosure.jsx        <details> con animación
     gallery/              galería animada, carta ampliada y panel de créditos
+    camera/               cabina de fotos: cámara, revisión y paso al estudio
     studio/               estudio: controles, vista previa, exportación y FAQ
   hooks/                  ruta por hash, pantalla de carga, parallax, inclinación 3D y del móvil
   lib/
     qr/core.js            motor de render (funciones puras sobre canvas)
     qr/generate.js        matriz del QR
+    qr/compose.js         de los ajustes del estudio a las opciones del motor
     qr/scan.js            lectura de prueba con jsQR
     gallery/samples.js    arte generativo de las muestras (9 obras con semilla fija, cada una con su figura)
-    gallery/trails.js     fondo que sigue a las cartas (?fondo=lineas o estrellas)
+    gallery/trails.js     fondo vivo: líneas que siguen a las cartas y reaccionan al puntero
     gallery/sheen.js      lámina holográfica de las cartas en móvil
     motion.js             de la orientación del móvil a la posición (-1..1)
     settings.js           valores por defecto, controles y persistencia
     image.js              carga, ajustes de imagen y descarga
     flight.js             viaje de la carta ampliada hasta la vista previa del estudio
+    camera.js             acceso a la cámara, recorte y mensajes de error
+    cover.js              telón de módulos de las transiciones de la cámara
     modules.js            recorte por módulos (paneles y llegada de la carta)
 ```
 

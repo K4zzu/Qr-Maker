@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { HAS_CAMERA } from '../../lib/camera.js';
 import { clamp, REDUCE, TOUCH } from '../../lib/dom.js';
 import { getSamples, SAMPLE_SIZE } from '../../lib/gallery/samples.js';
 import { getSheen, sheenTransform } from '../../lib/gallery/sheen.js';
 import {
+  createField,
   drawTrails,
-  orbitTransform,
+  pointField,
   spiralAngle,
   spiralRadius,
-  spiralTransform,
-  TRAIL_SIZE,
-  trailStyle,
+  stepField,
+  waveField,
 } from '../../lib/gallery/trails.js';
 import { pointer } from '../../lib/pointer.js';
 import { scrambleEl } from '../../lib/scramble.js';
+import CameraBooth from '../camera/CameraBooth.jsx';
 import Scramble from '../Scramble.jsx';
 import HoloPiece from './HoloPiece.jsx';
 import InfoPopover from './InfoPopover.jsx';
@@ -30,32 +32,23 @@ const CARDS = Array.from({ length: N }, (_, i) => ({
 const WARM_FRAMES = 12;
 const WARM_MS = 120;
 const FAINT = 0.01;
-const TRAIL_PX = TOUCH ? 1800 : 2400; // resolución de los rastros del fondo
-const TRAIL_STYLE = { width: TRAIL_SIZE, height: TRAIL_SIZE };
+const TRAIL_DPR = 1.5; // resolución del fondo: más no se nota y cuesta
+const DARK = window.matchMedia('(prefers-color-scheme: dark)');
 const wrap = (v) => ((v % N) + N) % N;
-
-/** Coloca un rastro del fondo; si no se ve, se oculta y no se calcula. */
-function moveTrail(el, opacity, transformOf) {
-  const o = opacity.toFixed(2);
-  if (el._o !== o) {
-    el._o = o;
-    el.style.opacity = o;
-    el.style.visibility = opacity < 0.005 ? 'hidden' : 'visible';
-  }
-  if (opacity >= 0.005) el.style.transform = transformOf();
-}
 
 /**
  * Galería animada: 30 cartas holográficas en espiral logarítmica u órbita inclinada.
  * La posición de cada carta se calcula en un bucle requestAnimationFrame que escribe
  * directamente el transform en el DOM (sin renders de React por fotograma).
+ * `onPhoto` recibe la foto que se acepta en la cámara.
  * `onAskMotion` pide permiso para usar la inclinación del móvil (null si no hace falta).
  */
-export default function Gallery({ active, loaded, onAskMotion }) {
+export default function Gallery({ active, loaded, onAskMotion, onPhoto }) {
   const [samples] = useState(getSamples);
   const [mode, setMode] = useState('spiral');
   const [pop, setPop] = useState(null);
   const [lightbox, setLightbox] = useState(null);
+  const [booth, setBooth] = useState(null); // punto del que sale la cámara, o null
 
   // al salir de la galería se cierra el panel de información
   if (!active && pop) setPop(null);
@@ -65,8 +58,8 @@ export default function Gallery({ active, loaded, onAskMotion }) {
   const cursorRef = useRef(null);
   const cardEls = useRef([]);
   const sheenEls = useRef([]);
-  const spiralRef = useRef(null);
-  const orbitRef = useRef(null);
+  const trailsRef = useRef(null);
+  const field = useRef(createField());
   const scales = useRef(new Float32Array(N).fill(1));
   const modeRef = useRef(mode);
   const sim = useRef({
@@ -77,11 +70,13 @@ export default function Gallery({ active, loaded, onAskMotion }) {
     pmy: 0,
     hover: false,
     paused: false,
+    covered: false,
     moved: 0,
     drag: null,
     hotCard: null,
     introT0: Infinity,
     warm: 0,
+    trailT: 0,
   });
 
   useEffect(() => {
@@ -89,18 +84,20 @@ export default function Gallery({ active, loaded, onAskMotion }) {
   }, [mode]);
 
   useEffect(() => {
-    sim.current.paused = lightbox !== null;
-  }, [lightbox]);
+    sim.current.paused = lightbox !== null || booth !== null;
+    if (sim.current.paused) field.current.on = false;
+  }, [lightbox, booth]);
 
-  // rastros del fondo: se dibujan una vez y el bucle solo los mueve
-  useEffect(() => {
-    const dark = window.matchMedia('(prefers-color-scheme: dark)');
-    const style = trailStyle(window.location.search);
-    const draw = () => drawTrails(spiralRef.current, orbitRef.current, style, dark.matches);
-    draw();
-    dark.addEventListener('change', draw);
-    return () => dark.removeEventListener('change', draw);
+  // con la cámara delante la galería no se ve: no se gasta en animarla
+  const setCovered = useCallback((covered) => {
+    sim.current.covered = covered;
   }, []);
+  const closeBooth = useCallback(() => setBooth(null), []);
+  const openBooth = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setPop(null);
+    setBooth({ x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height / 2) / window.innerHeight });
+  };
 
   // entrada: las cartas salen del centro y el título se enfoca
   useEffect(() => {
@@ -126,7 +123,7 @@ export default function Gallery({ active, loaded, onAskMotion }) {
       const it = (t - s.introT0) / 1000;
       const warming = it < 0;
       // ya preparadas y esperando a la pantalla de carga: nada que mover
-      if (warming && s.warm++ > WARM_FRAMES) {
+      if (s.covered || (warming && s.warm++ > WARM_FRAMES)) {
         raf = requestAnimationFrame(frame);
         return;
       }
@@ -141,14 +138,33 @@ export default function Gallery({ active, loaded, onAskMotion }) {
       const mix = s.mix;
       const R = Math.min(W * 0.46, 620);
 
-      // el fondo sigue a las cartas (también al arrastrar) y cambia de forma con ellas
-      const shown = warming ? FAINT : clamp(it / 1.4, 0, 1);
-      const bx = W / 2 - s.pmx * 8;
-      const by = H / 2 - s.pmy * 8;
-      moveTrail(spiralRef.current, shown * clamp(1 - mix * 1.6, 0, 1), () => spiralTransform(s.pos, bx, by, k));
-      moveTrail(orbitRef.current, shown * clamp(mix * 1.6 - 0.6, 0, 1), () =>
-        orbitTransform(s.pos / N, bx, by + H * 0.03, R, H * 0.2),
-      );
+      // el fondo sigue a las cartas (también al arrastrar) y reacciona al puntero. En pantallas
+      // de muchos hercios no hace falta redibujarlo en cada fotograma
+      if (!warming && t - s.trailT > 7) {
+        const since = Math.min(50, t - s.trailT);
+        s.trailT = t;
+        const shown = clamp(it / 1.4, 0, 1);
+        stepField(field.current, since);
+        drawTrails(
+          trailsRef.current,
+          {
+            W,
+            H,
+            k,
+            dpr: Math.min(TRAIL_DPR, window.devicePixelRatio || 1),
+            cx: W / 2 - s.pmx * 8,
+            cy: H / 2 - s.pmy * 8,
+            pos: s.pos,
+            turn: s.pos / N,
+            rx: R,
+            ry: H * 0.2,
+            spiral: shown * clamp(1 - mix * 1.6, 0, 1),
+            orbit: shown * clamp(mix * 1.6 - 0.6, 0, 1),
+            dark: DARK.matches,
+          },
+          field.current,
+        );
+      }
 
       for (let i = 0; i < N; i++) {
         const el = cardEls.current[i];
@@ -234,6 +250,9 @@ export default function Gallery({ active, loaded, onAskMotion }) {
     const onDown = (e) => {
       s.drag = { x: e.clientX, y: e.clientY };
       s.moved = 0;
+      if (REDUCE) return;
+      pointField(field.current, e.clientX, e.clientY);
+      waveField(field.current, e.clientX, e.clientY);
     };
     const onMove = (e) => {
       const cardEl = e.target.closest?.('.g-card') ?? null;
@@ -243,14 +262,19 @@ export default function Gallery({ active, loaded, onAskMotion }) {
       const vc = cursorRef.current;
       vc.style.opacity = on ? 1 : 0;
       vc.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 14}px)`;
+      if (!REDUCE && !s.paused && (s.drag || e.pointerType === 'mouse')) pointField(field.current, e.clientX, e.clientY);
       if (!s.drag) return;
       const d = s.drag.y - e.clientY + (s.drag.x - e.clientX);
       s.moved += Math.abs(d);
       s.target += d * 0.008;
       s.drag = { x: e.clientX, y: e.clientY };
     };
-    const onUp = () => {
+    const release = () => {
+      field.current.on = false;
+    };
+    const onUp = (e) => {
       s.drag = null;
+      if (e.pointerType !== 'mouse') release();
     };
     const onKey = (e) => {
       if (s.paused) return;
@@ -262,12 +286,17 @@ export default function Gallery({ active, loaded, onAskMotion }) {
     root.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    document.documentElement.addEventListener('pointerleave', release);
     window.addEventListener('keydown', onKey);
     return () => {
       root.removeEventListener('wheel', onWheel);
       root.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      document.documentElement.removeEventListener('pointerleave', release);
+      release();
       window.removeEventListener('keydown', onKey);
       s.hover = false;
       s.drag = null;
@@ -296,8 +325,7 @@ export default function Gallery({ active, loaded, onAskMotion }) {
       </div>
       <main id="gallery" className="gallery" ref={rootRef}>
         <div className="gallery__trails" aria-hidden="true">
-          <canvas ref={spiralRef} width={TRAIL_PX} height={TRAIL_PX} style={TRAIL_STYLE} />
-          <canvas ref={orbitRef} width={TRAIL_PX} height={TRAIL_PX} style={TRAIL_STYLE} />
+          <canvas ref={trailsRef} />
         </div>
         <div className="gallery__stage" aria-label="Galería de códigos QR visuales de muestra">
           {CARDS.map((card, i) => {
@@ -354,6 +382,12 @@ export default function Gallery({ active, loaded, onAskMotion }) {
           <Scramble text="Muestras generativas" auto />
         </div>
 
+        {HAS_CAMERA && (
+          <button type="button" className="cam-cta pill mono" onClick={openBooth}>
+            <Scramble text="Foto a QR" auto />
+          </button>
+        )}
+
         <div className="gnav gnav--bottom mono">
           <button
             className="mono lnk"
@@ -387,6 +421,8 @@ export default function Gallery({ active, loaded, onAskMotion }) {
         <div className="view-cursor mono" ref={cursorRef} aria-hidden="true">
           Ver
         </div>
+
+        {booth && <CameraBooth origin={booth} onCovered={setCovered} onUse={onPhoto} onClosed={closeBooth} />}
 
         {lightbox !== null && (
           <Lightbox

@@ -419,8 +419,8 @@ const sideOf = (L) => Math.sqrt(L.w * L.h);
  * Variables CSS de una pieza: su ancho y alto respecto a la carta (que es cuadrada) y la zona
  * de la lámina holográfica.
  */
-export function pieceBox({ format, qr }) {
-  const L = layoutOf(format, qr.n, '');
+export function pieceBox({ format, qr, caption = '' }) {
+  const L = layoutOf(format, qr.n, caption);
   const f = FOIL[format];
   const pct = (v, total) => `${((v / total) * 100).toFixed(2)}%`;
   const w = L.w - f.inset * 2;

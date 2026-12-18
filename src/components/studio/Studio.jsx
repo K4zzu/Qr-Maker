@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { clamp, cx, easeOutCubic, makeCanvas, REDUCE } from '../../lib/dom.js';
 import { downloadCanvas, loadImageFile, processImage } from '../../lib/image.js';
+import { composeOpts } from '../../lib/qr/compose.js';
 import { layoutOf, renderQR } from '../../lib/qr/core.js';
 import { makeQR } from '../../lib/qr/generate.js';
 import { isReadable } from '../../lib/qr/scan.js';
@@ -9,6 +10,7 @@ import {
   DEFAULTS,
   FORMATS,
   loadSettings,
+  PHOTO_SETTINGS,
   saveSettings,
   SCALES,
   SHAPES,
@@ -49,7 +51,7 @@ function SectionTitle({ index, text }) {
 }
 
 /** Estudio: compone el QR visual, comprueba que se lea y lo exporta como PNG. */
-export default function Studio({ active }) {
+export default function Studio({ active, ref }) {
   const [settings, setSettings] = useState(loadSettings);
   const [image, setImage] = useState(null);
   const [imageError, setImageError] = useState('');
@@ -127,30 +129,8 @@ export default function Studio({ active }) {
   const art = useMemo(() => processImage(image?.el, { bri, con, sat }), [image, bri, con, sat]);
 
   const buildOpts = useCallback(
-    (unit, final = false) => ({
-      qr,
-      unit,
-      format: settings.format,
-      art,
-      artW: art ? art.width : 1,
-      artH: art ? art.height : 1,
-      zoom: settings.zoom,
-      px: settings.px / 100,
-      py: settings.py / 100,
-      opacity: (settings.op / 100) * (final ? 1 : fade),
-      shape: settings.shape,
-      sx: settings.sx / 100,
-      sy: settings.sy / 100,
-      sw: settings.sw / 100,
-      sh: settings.sh / 100,
-      soft: settings.soft / 100,
-      subA: settings.subA / 100,
-      bgA: settings.bgA / 100,
-      prot: settings.prot / 100,
-      relief: settings.relief / 100,
-      caption,
-    }),
-    [qr, art, settings, fade, caption],
+    (unit, final = false) => composeOpts({ settings, qr, art, unit, fade: final ? 1 : fade }),
+    [qr, art, settings, fade],
   );
 
   // lectura de prueba con jsQR, 240 ms después del último cambio; si una carta de la galería
@@ -175,7 +155,7 @@ export default function Studio({ active }) {
     : '';
 
   // ---------- Imagen ----------
-  const handleFile = async (file) => {
+  const handleFile = async (file, { instant = false } = {}) => {
     if (!file) return;
     try {
       const loaded = await loadImageFile(file);
@@ -185,7 +165,7 @@ export default function Studio({ active }) {
         return loaded;
       });
       cancelAnimationFrame(fadeRaf.current);
-      if (REDUCE) {
+      if (REDUCE || instant) {
         setFade(1);
         return;
       }
@@ -201,6 +181,15 @@ export default function Studio({ active }) {
       setImageError('No se pudo leer esa imagen.');
     }
   };
+
+  // foto de la cámara: llega ya compuesta, sin aparecer poco a poco (la tapa la carta que viaja)
+  useImperativeHandle(ref, () => ({
+    setPhoto(file) {
+      Object.keys(PHOTO_SETTINGS).forEach((k) => cancelAnimationFrame(tweens.current[k]));
+      patch(PHOTO_SETTINGS);
+      handleFile(file, { instant: true });
+    },
+  }));
 
   const removeImage = () => {
     setImage((prev) => {

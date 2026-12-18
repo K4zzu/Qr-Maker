@@ -25,6 +25,9 @@ export const DEFAULTS = Object.freeze({
   caption: '',
 });
 
+/** Ajustes que se reinician con una foto nueva de la cámara: centrada, entera y visible. */
+export const PHOTO_SETTINGS = Object.freeze({ zoom: 1, px: 0, py: 0, op: 100 });
+
 const times = (v) => `${v.toFixed(2)}×`;
 const percent = (v) => `${Math.round(v)}%`;
 

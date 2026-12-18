@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import Backdrop from './components/Backdrop.jsx';
 import Loader from './components/Loader.jsx';
 import Gallery from './components/gallery/Gallery.jsx';
@@ -15,6 +15,12 @@ export default function App() {
   const loaded = useLoaded();
   useGlobalEffects();
   const motion = useDeviceMotion();
+  const studioRef = useRef(null);
+
+  const sendPhoto = useCallback((file) => {
+    studioRef.current.setPhoto(file);
+    window.location.hash = '#studio';
+  }, []);
 
   // al entrar en una vista sus textos se descifran, en cascada
   useEffect(() => {
@@ -27,8 +33,13 @@ export default function App() {
     <div className={cx('app', leaving && 'is-leaving')} data-view={view}>
       <Loader done={loaded} />
       <Backdrop />
-      <Gallery active={view === 'gallery'} loaded={loaded} onAskMotion={motion.canAsk ? motion.ask : null} />
-      <Studio active={view === 'studio'} />
+      <Gallery
+        active={view === 'gallery'}
+        loaded={loaded}
+        onAskMotion={motion.canAsk ? motion.ask : null}
+        onPhoto={sendPhoto}
+      />
+      <Studio ref={studioRef} active={view === 'studio'} />
     </div>
   );
 }
