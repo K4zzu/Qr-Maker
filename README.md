@@ -78,7 +78,7 @@ src/
     qr/generate.js        matriz del QR
     qr/scan.js            lectura de prueba con jsQR
     gallery/samples.js    arte generativo de las muestras (9 obras con semilla fija, cada una con su figura)
-    gallery/trails.js     rastros del fondo: espiral y anillos que siguen a las cartas
+    gallery/trails.js     fondo: cintas de luz y módulos que siguen a las cartas
     gallery/sheen.js      lámina holográfica de las cartas en móvil
     motion.js             de la orientación del móvil a la posición (-1..1)
     settings.js           valores por defecto, controles y persistencia
