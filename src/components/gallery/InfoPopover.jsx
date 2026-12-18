@@ -18,7 +18,7 @@ const CONTENT = {
   credits: {
     title: 'Créditos',
     paragraphs: [
-      ['Proyecto base inspirado en ', { t: 'Visual QR Codes ↗', h: 'https://visualcodes.aleksandra.design/' }, ', de Aleksandra.'],
+      ['Proyecto base inspirado en Visual QR Codes, de ', { t: 'Aleksandra ↗', h: 'https://www.instagram.com/aleksandra.desssign/' }],
       ['Las muestras de la galería son arte generativo creado para esta página.'],
       ['Diseño y desarrollo: ', AUTHOR],
     ],

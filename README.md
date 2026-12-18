@@ -103,5 +103,5 @@ con cualquier nombre de repositorio. `public/.nojekyll` evita que Pages procese 
 
 ## Créditos
 
-Inspirado en [Visual QR Codes](https://visualcodes.aleksandra.design/), de Aleksandra.
+Inspirado en Visual QR Codes, de [Aleksandra](https://www.instagram.com/aleksandra.desssign/).
 Diseño y desarrollo: [K4zzu](https://github.com/K4zzu).
