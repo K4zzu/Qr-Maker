@@ -132,8 +132,12 @@ export default function Gallery({ active, loaded }) {
           oo = o * Math.min(1, ai * 3);
         }
         el.style.transform = `translate3d(${xx.toFixed(1)}px,${yy.toFixed(1)}px,0) rotate(${rot.toFixed(2)}deg) scale(${ssc.toFixed(4)})`;
-        el.style.opacity = oo.toFixed(3);
-        el.style.zIndex = el === s.hotCard ? 499 : Math.round(mix > 0.5 ? (z + 1) * 100 : p * 10);
+        // opacidad y orden solo cuando cambian: reescribirlos en cada fotograma obliga a
+        // recomponer las capas y en móvil se nota como parpadeo
+        const opacity = oo.toFixed(2);
+        if (el.style.opacity !== opacity) el.style.opacity = opacity;
+        const zIndex = String(el === s.hotCard ? 499 : Math.round(mix > 0.5 ? (z + 1) * 100 : p * 10));
+        if (el.style.zIndex !== zIndex) el.style.zIndex = zIndex;
       }
       raf = requestAnimationFrame(frame);
     };

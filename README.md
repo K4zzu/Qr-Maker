@@ -45,6 +45,11 @@ suavizado y daban un falso aviso). Ver `src/lib/qr/scan.js`.
 - **Toque:** la vista previa solo captura el gesto cuando hay imagen que arrastrar; sin imagen,
   el dedo desplaza la página.
 - **Capas:** la carta ampliada se monta en `<body>` (portal) para quedar por encima del titular.
+- **Parpadeo:** en pantallas táctiles (`hover: none` / `pointer: coarse`) se desactivan las
+  mezclas de color sobre capas en movimiento (titular en `difference`, lámina holográfica en
+  `color-dodge`) y el `backdrop-filter` del panel del estudio, que en GPUs de móvil hacen
+  parpadear la pantalla. El titular pasa a blanco con sombra. La inclinación 3D y el brillo de
+  las cartas solo responden al mouse, no al dedo.
 
 ## Estructura
 

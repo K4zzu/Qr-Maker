@@ -628,3 +628,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* en táctiles, sin desenfoque de fondo: backdrop-filter sobre el fondo animado
+   parpadea al hacer scroll en iOS. El panel ya es casi opaco (85 %). */
+@media (hover: none), (pointer: coarse) {
+  .shell {
+    backdrop-filter: none;
+  }
+}
+

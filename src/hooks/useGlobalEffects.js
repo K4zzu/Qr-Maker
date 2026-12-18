@@ -46,7 +46,10 @@ export function useGlobalEffects() {
         root.setProperty('--gx', `${((pointer.mx + 1) * 50).toFixed(1)}%`);
         root.setProperty('--gy', `${((pointer.my + 1) * 50).toFixed(1)}%`);
       }
-      tilt(e);
+      // con el dedo no: al deslizar, las cartas pasan bajo el dedo y cada una se encendía
+      // y apagaba con el brillo holográfico, lo que en móvil se veía como un parpadeo continuo
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen') tilt(e);
+      else unhot();
     };
 
     const onUp = (e) => {
