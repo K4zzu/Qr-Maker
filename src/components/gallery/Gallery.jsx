@@ -2,6 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { clamp, REDUCE, TOUCH } from '../../lib/dom.js';
 import { getSamples, SAMPLE_SIZE } from '../../lib/gallery/samples.js';
 import { getSheen, sheenTransform } from '../../lib/gallery/sheen.js';
+import {
+  drawOrbit,
+  drawSpiral,
+  orbitTransform,
+  spiralAngle,
+  spiralRadius,
+  spiralTransform,
+  TRAIL_SIZE,
+} from '../../lib/gallery/trails.js';
 import { pointer } from '../../lib/pointer.js';
 import { scrambleEl } from '../../lib/scramble.js';
 import Scramble from '../Scramble.jsx';
@@ -21,7 +30,20 @@ const CARDS = Array.from({ length: N }, (_, i) => ({
 const WARM_FRAMES = 12;
 const WARM_MS = 120;
 const FAINT = 0.01;
+const TRAIL_PX = TOUCH ? 1200 : 2000; // resolución de los rastros del fondo
+const TRAIL_STYLE = { width: TRAIL_SIZE, height: TRAIL_SIZE };
 const wrap = (v) => ((v % N) + N) % N;
+
+/** Coloca un rastro del fondo; si no se ve, se oculta y no se calcula. */
+function moveTrail(el, opacity, transformOf) {
+  const o = opacity.toFixed(2);
+  if (el._o !== o) {
+    el._o = o;
+    el.style.opacity = o;
+    el.style.visibility = opacity < 0.005 ? 'hidden' : 'visible';
+  }
+  if (opacity >= 0.005) el.style.transform = transformOf();
+}
 
 /**
  * Galería animada: 30 cartas holográficas en espiral logarítmica u órbita inclinada.
@@ -43,6 +65,8 @@ export default function Gallery({ active, loaded, onAskMotion }) {
   const cursorRef = useRef(null);
   const cardEls = useRef([]);
   const sheenEls = useRef([]);
+  const spiralRef = useRef(null);
+  const orbitRef = useRef(null);
   const scales = useRef(new Float32Array(N).fill(1));
   const modeRef = useRef(mode);
   const sim = useRef({
@@ -67,6 +91,12 @@ export default function Gallery({ active, loaded, onAskMotion }) {
   useEffect(() => {
     sim.current.paused = lightbox !== null;
   }, [lightbox]);
+
+  // rastros del fondo: se dibujan una vez y el bucle solo los mueve
+  useEffect(() => {
+    drawSpiral(spiralRef.current);
+    drawOrbit(orbitRef.current);
+  }, []);
 
   // entrada: las cartas salen del centro y el título se enfoca
   useEffect(() => {
@@ -105,14 +135,24 @@ export default function Gallery({ active, loaded, onAskMotion }) {
       const H = window.innerHeight;
       const k = Math.min(W, H) / 900;
       const mix = s.mix;
+      const R = Math.min(W * 0.46, 620);
+
+      // el fondo sigue a las cartas (también al arrastrar) y cambia de forma con ellas
+      const shown = warming ? FAINT : clamp(it / 1.4, 0, 1);
+      const bx = W / 2 - s.pmx * 8;
+      const by = H / 2 - s.pmy * 8;
+      moveTrail(spiralRef.current, shown * clamp(1 - mix * 1.6, 0, 1), () => spiralTransform(s.pos, bx, by, k));
+      moveTrail(orbitRef.current, shown * clamp(mix * 1.6 - 0.6, 0, 1), () =>
+        orbitTransform(s.pos / N, bx, by + H * 0.03, R, H * 0.2),
+      );
 
       for (let i = 0; i < N; i++) {
         const el = cardEls.current[i];
         if (!el) continue;
         const p = wrap(i - s.pos);
         // espiral logarítmica: del centro hacia afuera
-        const r = 64 * Math.exp(0.118 * p) * k;
-        const a = p * 0.72 + 1.2;
+        const r = spiralRadius(p) * k;
+        const a = spiralAngle(p);
         const sx = W / 2 + Math.cos(a) * r * 1.12;
         const sy = H / 2 + Math.sin(a) * r;
         const ss = (44 + r * 0.46) / SAMPLE_SIZE;
@@ -120,7 +160,6 @@ export default function Gallery({ active, loaded, onAskMotion }) {
         // órbita: anillo inclinado
         const b = ((i - s.pos) / N) * Math.PI * 2;
         const z = Math.cos(b);
-        const R = Math.min(W * 0.46, 620);
         const ox = W / 2 + Math.sin(b) * R;
         const oy = H / 2 - z * H * 0.2 + H * 0.03;
         const os = (0.26 + (0.34 * (z + 1)) / 2) * Math.max(0.6, k);
@@ -245,10 +284,17 @@ export default function Gallery({ active, loaded, onAskMotion }) {
       {/* fuera de la galería: fijo sobre todo, invierte su color según lo que pasa por detrás */}
       <div id="hero" className="hero">
         <h1 ref={heroRef}>
-          Convierte tu <Scramble text="QR" auto /> <Scramble text="en arte" auto />.
+          Convierte tu <Scramble text="QR" auto />{' '}
+          <span className="nowrap">
+            <Scramble text="en arte" auto />.
+          </span>
         </h1>
       </div>
       <main id="gallery" className="gallery" ref={rootRef}>
+        <div className="gallery__trails" aria-hidden="true">
+          <canvas ref={spiralRef} width={TRAIL_PX} height={TRAIL_PX} style={TRAIL_STYLE} />
+          <canvas ref={orbitRef} width={TRAIL_PX} height={TRAIL_PX} style={TRAIL_STYLE} />
+        </div>
         <div className="gallery__stage" aria-label="Galería de códigos QR visuales de muestra">
           {CARDS.map((card, i) => {
             const sample = samples[card.sampleIndex % samples.length];
