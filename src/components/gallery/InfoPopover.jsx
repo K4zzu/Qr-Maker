@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clamp, cx, REDUCE } from '../../lib/dom.js';
 import { modulesClip } from '../../lib/modules.js';
-import { decodeIn } from '../../lib/scramble.js';
 import Scramble from '../Scramble.jsx';
 
 const AUTHOR = { t: 'K4zzu ↗', h: 'https://github.com/K4zzu' };
@@ -41,7 +40,6 @@ export default function InfoPopover({ which, onClose }) {
 
   const popRef = useRef(null);
   const fxRef = useRef(null);
-  const bodyRef = useRef(null);
   const anim = useRef({ a: 0, raf: 0, cells: null });
 
   useLayoutEffect(() => {
@@ -114,19 +112,8 @@ export default function InfoPopover({ which, onClose }) {
 
     if (which) {
       st.a = 0;
-      const body = bodyRef.current;
-      body.style.minHeight = '';
-      body.style.minHeight = `${body.offsetHeight}px`;
       pop.classList.add('is-on');
       run(1);
-      // el título y el texto se escriben descifrándose
-      decodeIn(pop.querySelector('.info-pop__title'), 420);
-      let delay = 640;
-      body.querySelectorAll('.scr').forEach((el) => {
-        const n = el.dataset.w?.length ?? el.textContent.length;
-        decodeIn(el, delay, 4);
-        delay += (n / 4) * 45;
-      });
     } else if (pop.classList.contains('is-on')) {
       run(-1);
     }
@@ -162,24 +149,26 @@ export default function InfoPopover({ which, onClose }) {
       aria-hidden={!which}
     >
       <div className="info-pop__head">
-        <Scramble key={`t-${shown}`} className="info-pop__title" text={data?.title ?? ''} />
+        <span>{data?.title}</span>
         <button className="mono lnk" onClick={onClose}>
           <Scramble text="Cerrar ×" />
         </button>
       </div>
-      <div ref={bodyRef} key={shown}>
-        {data?.paragraphs.map((segments, i) => (
-          <p key={i}>
-            {segments.map((seg, j) =>
-              typeof seg === 'string' ? (
-                <Scramble key={j} flow text={seg} />
-              ) : (
-                <Scramble key={j} flow as="a" text={seg.t} href={seg.h} target="_blank" rel="noopener noreferrer" />
-              ),
-            )}
-          </p>
-        ))}
-      </div>
+      {/* texto normal, presente desde el principio: lo descubren los módulos. Antes se escribía
+          letra a letra y el panel se veía vacío durante varios segundos */}
+      {data?.paragraphs.map((segments, i) => (
+        <p key={i}>
+          {segments.map((seg, j) =>
+            typeof seg === 'string' ? (
+              seg
+            ) : (
+              <a key={j} href={seg.h} target="_blank" rel="noopener noreferrer">
+                {seg.t}
+              </a>
+            ),
+          )}
+        </p>
+      ))}
       <canvas ref={fxRef} className="info-pop__fx" />
     </div>
   );

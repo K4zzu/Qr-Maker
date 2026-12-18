@@ -36,16 +36,11 @@ export function scrambleEl(el, dynamic = false) {
   }, 40);
 }
 
-/** El texto aparece desde vacío, descifrándose de izquierda a derecha. */
-export function decodeIn(el, delay = 0, step = 1) {
-  decodeAll([el], () => delay, step);
-}
-
 /**
- * Lo mismo para varios elementos. Primero se escriben todos y luego se miden todos: alternar
+ * Los textos aparecen desde vacío, descifrándose de izquierda a derecha. Primero se escriben todos y luego se miden todos: alternar
  * escritura y medida obligaría al navegador a recalcular la página una vez por texto.
  */
-export function decodeAll(els, delayOf, step = 1) {
+export function decodeAll(els, delayOf) {
   if (REDUCE) return;
   els.forEach((el) => {
     if (el.dataset.w == null) el.dataset.w = el.textContent;
@@ -57,17 +52,17 @@ export function decodeAll(els, delayOf, step = 1) {
   els.forEach((el, i) => {
     el.style.minWidth = `${widths[i]}px`;
     el.textContent = '';
-    startDecode(el, delayOf(i), step);
+    startDecode(el, delayOf(i));
   });
 }
 
-function startDecode(el, delay, step) {
+function startDecode(el, delay) {
   el._scrT = setTimeout(() => {
     el._scrT = null;
     let f = 0;
     el._scr = setInterval(() => {
       const w = el.dataset.w;
-      const k = Math.max(0, ++f * step - 4);
+      const k = Math.max(0, ++f - 4);
       el.textContent =
         w.slice(0, k) + [...w.slice(k, k + 4)].map((ch) => (ch === ' ' ? ' ' : glyph())).join('');
       if (k >= w.length) {

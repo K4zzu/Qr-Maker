@@ -56,7 +56,7 @@ export function useGlobalEffects() {
       const t = e.target.closest('a, button, summary, .scr');
       if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return;
       const targets = t.matches('.scr') ? [t] : [...t.querySelectorAll('.scr')];
-      targets.filter((s) => !s.classList.contains('flow')).forEach((s) => scrambleEl(s));
+      targets.forEach((s) => scrambleEl(s));
     };
 
     const autoTimer = setInterval(() => {

@@ -7,7 +7,7 @@ import { setScrambleText, stopScramble } from '../lib/scramble.js';
  * El contenido lo controla lib/scramble.js directamente en el DOM, por eso React no
  * renderiza hijos aquí. `auto` lo suma a la mezcla aleatoria periódica.
  */
-export default function Scramble({ text, as: Tag = 'span', auto = false, flow = false, className, ...rest }) {
+export default function Scramble({ text, auto = false, className, ...rest }) {
   const ref = useRef(null);
 
   useLayoutEffect(() => {
@@ -25,5 +25,5 @@ export default function Scramble({ text, as: Tag = 'span', auto = false, flow = 
     return () => stopScramble(el);
   }, []);
 
-  return <Tag ref={ref} className={cx('scr', flow && 'flow', className)} data-auto={auto ? '' : undefined} {...rest} />;
+  return <span ref={ref} className={cx('scr', className)} data-auto={auto ? '' : undefined} {...rest} />;
 }

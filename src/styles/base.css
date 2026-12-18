@@ -146,10 +146,6 @@ a {
   white-space: pre;
   text-align: left;
 }
-.scr.flow {
-  display: inline;
-  white-space: normal;
-}
 
 .pill {
   display: inline-flex;
